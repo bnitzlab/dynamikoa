@@ -6,21 +6,23 @@
 
 ## Affinity to BNITZ
 
-A highlight usually means *this matters*. Can we use the same notation to say *this matters for the paragraph you’re reading*?
+A highlight usually means *this matters*. I want to make it dynamic so it says *this matters for the word you’re reading*.
 
 ## Example
 
-Halfway through a Substack essay, I read *By that measure, the bicycle was faster than the car.* What measure?
+> I lent Maya my bicycle last summer. She returned it on Tuesday.
 
-I click the paragraph. A sentence near the top of the essay lights up. *I included the hours I had to work to pay for each trip.*
+Ideally, hovering over *She* highlights *Maya*. Moving to *it* shifts the highlight to *bicycle*.
 
 ## First version
 
-A Chrome extension for Substack. Click a paragraph to highlight the earlier sentences the model attends to most as it reads that paragraph. Darker highlights indicate more attention. Click another paragraph to update the highlights or the same one to clear them.
+A Chrome extension for Substack. Hover over a word to highlight the earlier words the model attends to most. Darker highlights mean stronger attention. Click to freeze the highlights. Click again to resume.
+
+Compute token-to-token attention once per article. Cache the strongest links per token and group subword tokens for display.
 
 ## Open question
 
-Can readers find the passage that explains *by that measure* faster with the highlights than without them?
+Do dynamic highlights help readers identify what a pronoun refers to when the two are several paragraphs apart?
 
 ## Acknowledgement
 
