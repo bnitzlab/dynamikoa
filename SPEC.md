@@ -16,7 +16,7 @@ Ideally, hovering over *She* highlights *Maya*. Moving to *it* shifts the highli
 
 ## First version
 
-A Chrome extension for Substack, off by default. Turn it on from the toolbar to analyze the article.
+A Chrome extension for Substack and LessWrong, off by default. Turn it on from the toolbar to analyze the post.
 
 Hover over a token to highlight up to 10 earlier tokens the model attends to most. Darker highlights mean stronger attention. Move off the token to clear the highlights. Click to freeze them. Click again to resume hovering. Turning the extension off clears the highlights and any frozen selection.
 
@@ -26,8 +26,8 @@ Hover over a token to highlight up to 10 earlier tokens the model attends to mos
 
 Run [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) locally with Python and Hugging Face Transformers.
 
-1. Tokenize the full article and match each token to its text on the page. Flag articles over 32,768 tokens without truncating them.
-2. Compute token-to-token attention once per article in a single forward pass. Read attention in blocks to limit memory use.
+1. Extract the post body on each site, excluding comments and navigation. Tokenize it and match each token to its text on the page. Flag posts over 32,768 tokens without truncating them.
+2. Compute token-to-token attention once per post in a single forward pass. Read attention in blocks to limit memory use.
 3. Keep the strongest links and their scores in memory until the page reloads. Hovering reuses these results.
 
 ### Attention score
@@ -37,17 +37,17 @@ Run [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) locally with 
 3. **Ranking.** Keep up to 10 earlier tokens (`j < i`) with the highest positive scores. Skip special tokens and whitespace-only tokens.
 4. **Highlights.** Set each token’s relative opacity to `score / highest score` for that hover. If there are no matches, show nothing.
 
-Check that adjacent tokens can be hovered independently and that highlights can cross paragraph breaks.
+On both sites, check that adjacent tokens can be hovered independently and that highlights can cross paragraph breaks.
 
 ## Open questions
 
 - Do dynamic highlights help readers identify what a pronoun refers to when the two are several paragraphs apart?
 - Which of the model’s [28 layers](https://huggingface.co/Qwen/Qwen3-0.6B-Base/blob/main/config.json) produces the most useful highlights?
-- How long does it take to process a typical Substack article locally?
+- How long does it take to process a typical Substack or LessWrong post locally?
 
 ## Later
 
-Cache results across visits, keyed by article text hash, model revision and scoring settings.
+Cache results across visits, keyed by post text hash, model revision and scoring settings.
 
 ## Acknowledgement
 
