@@ -1,4 +1,4 @@
-# Attention View
+# Dynamikoa
 
 ## Question
 
@@ -16,13 +16,38 @@ Ideally, hovering over *She* highlights *Maya*. Moving to *it* shifts the highli
 
 ## First version
 
-A Chrome extension for Substack. Hover over a word to highlight the earlier words the model attends to most. Darker highlights mean stronger attention. Click to freeze the highlights. Click again to resume.
+A Chrome extension for Substack, off by default. Turn it on from the toolbar to analyze the article.
 
-Compute token-to-token attention once per article. Cache the strongest links per token and group subword tokens for display.
+Hover over a token to highlight up to 10 earlier tokens the model attends to most. Darker highlights mean stronger attention. Move off the token to clear the highlights. Click to freeze them. Click again to resume hovering. Turning the extension off clears the highlights and any frozen selection.
 
-## Open question
+## Technical specification
 
-Do dynamic highlights help readers identify what a pronoun refers to when the two are several paragraphs apart?
+### Model and processing
+
+Run [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) locally with Python and Hugging Face Transformers.
+
+1. Tokenize the full article and match each token to its text on the page. Flag articles over 32,768 tokens without truncating them.
+2. Compute token-to-token attention once per article in a single forward pass. Read attention in blocks to limit memory use.
+3. Keep the strongest links and their scores in memory until the page reloads. Hovering reuses these results.
+
+### Attention score
+
+1. **Tokens.** Read [Qwen’s attention probabilities](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3/modeling_qwen3.py). For token `i`, each query head computes `dot(query[i], key[j]) / √128` for every `j ≤ i`, then applies softmax across those positions.
+2. **Heads.** Average the 16 probabilities for each token pair, following [Abnar & Zuidema, §3](https://arxiv.org/pdf/2005.00928#page=3).
+3. **Ranking.** Keep up to 10 earlier tokens (`j < i`) with the highest positive scores. Skip special tokens and whitespace-only tokens.
+4. **Highlights.** Set each token’s relative opacity to `score / highest score` for that hover. If there are no matches, show nothing.
+
+Check that adjacent tokens can be hovered independently and that highlights can cross paragraph breaks.
+
+## Open questions
+
+- Do dynamic highlights help readers identify what a pronoun refers to when the two are several paragraphs apart?
+- Which of the model’s [28 layers](https://huggingface.co/Qwen/Qwen3-0.6B-Base/blob/main/config.json) produces the most useful highlights?
+- How long does it take to process a typical Substack article locally?
+
+## Later
+
+Cache results across visits, keyed by article text hash, model revision and scoring settings.
 
 ## Acknowledgement
 
