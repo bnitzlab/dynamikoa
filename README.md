@@ -1,6 +1,6 @@
 # Dynamikoa
 
-[One-page recap](Dynamikoa.docx) · [Interactive comparison](results/logistic/report.html) · [Original protocol](results/logistic/protocol.md) · [Spec](SPEC.md)
+[Benchmark recap](Dynamikoa.md) · [Core concepts](Dynamikoa.md#core-concepts-for-reproducing-the-experiment) · [Interactive comparison](results/logistic/report.html) · [Original protocol](results/logistic/protocol.md) · [Spec](SPEC.md)
 
 **At 30% coverage, logistic regression found 103 of 120 cited paragraphs (85.8%).** The original Qwen3.8-27B head found 46 (38.3%). Each method chose its own 120 most confident highlights from the same 400 cases.
 
