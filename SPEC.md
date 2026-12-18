@@ -1,54 +1,25 @@
 # Dynamikoa
 
-## Question
+**Can a language model’s attention guide a reader through a scientific paper?** For BNITZ, a dynamic highlight means *this matters for the passage you selected*.
 
-**Can we borrow the attention of a language model to guide the attention of a human?**
+## Interaction
 
-## Affinity to BNITZ
+Select words, a sentence or a paragraph. Highlight the highest-scoring earlier paragraph in full. Update the highlight when the selection changes and remove it when cleared. The clearing gesture is still open.
 
-A highlight usually means *this matters*. I want to make it dynamic so it says *this matters for the word you’re reading*.
+## Scoring
 
-## Example
+Use arXiv HTML paragraphs and keep equations with their prose. For each earlier paragraph, take one head’s attention or a layer’s mean across heads. Average the five strongest token pairs, or all pairs if fewer.
 
-> I lent Maya my bicycle last summer. She returned it on Tuesday.
+## Masked cross-reference recovery
 
-Ideally, hovering over *She* highlights *Maya*. Moving to *it* shifts the highlight to *bicycle*.
+Remove a sentence’s reference to one earlier statement and recover its paragraph. Select a full-attention layer and a head using the other papers. Report exact matches by distance and weight each case by `log2(1 + paragraph distance)` overall.
 
-## First version
+[March](results/report.html) · Select heads across eight models on 129 cases in 21 papers.
 
-A Chrome extension for Substack and LessWrong, off by default. Turn it on from the toolbar to analyze the post.
+[April](results/fresh/report.html) · Freeze Qwen3.8 L40.H7 and Gemma 4 L36.H5. Compare scoring rules on 264 cases in 44 new papers. Measure precision among highlights shown and coverage across all selections.
 
-Hover over a token to highlight up to 10 earlier tokens the model attends to most. Darker highlights mean stronger attention. Move off the token to clear the highlights. Click to freeze them. Click again to resume hovering. Turning the extension off clears the highlights and any frozen selection.
+[Logistic regression](results/logistic/report.html) · Combine 384 frozen Qwen3.8-27B heads, token coverage and paragraph distance using 2,000 references. Compare against L40.H7 on 400 references from separate papers, primarily at 30% coverage.
 
-## Technical specification
+## Next question
 
-### Model and processing
-
-Run [Qwen3-0.6B-Base](https://huggingface.co/Qwen/Qwen3-0.6B-Base) locally with Python and Hugging Face Transformers.
-
-1. Extract the post body on each site, excluding comments and navigation. Tokenize it and match each token to its text on the page. Flag posts over 32,768 tokens without truncating them.
-2. Compute token-to-token attention once per post in a single forward pass. Read attention in blocks to limit memory use.
-3. Keep the strongest links and their scores in memory until the page reloads. Hovering reuses these results.
-
-### Attention score
-
-1. **Tokens.** Read [Qwen’s attention probabilities](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3/modeling_qwen3.py). For token `i`, each query head computes `dot(query[i], key[j]) / √128` for every `j ≤ i`, then applies softmax across those positions.
-2. **Heads.** Average the 16 probabilities for each token pair, following [Abnar & Zuidema, §3](https://arxiv.org/pdf/2005.00928#page=3).
-3. **Ranking.** Keep up to 10 earlier tokens (`j < i`) with the highest positive scores. Skip special tokens and whitespace-only tokens.
-4. **Highlights.** Set each token’s relative opacity to `score / highest score` for that hover. If there are no matches, show nothing.
-
-On both sites, check that adjacent tokens can be hovered independently and that highlights can cross paragraph breaks.
-
-## Open questions
-
-- Do dynamic highlights help readers identify what a pronoun refers to when the two are several paragraphs apart?
-- Which of the model’s [28 layers](https://huggingface.co/Qwen/Qwen3-0.6B-Base/blob/main/config.json) produces the most useful highlights?
-- How long does it take to process a typical Substack or LessWrong post locally?
-
-## Later
-
-Cache results across visits, keyed by post text hash, model revision and scoring settings.
-
-## Acknowledgement
-
-I borrowed the idea from Dario Cline’s [Attention-View](https://github.com/IIDCII/Attention-View), which he built at the [SoTA × ARIA hackathon](https://sotaletters.substack.com/p/trust-everything-everywhere-hackathon) in London in March 2026.
+Do these results generalize from masked citations to passages that readers naturally select?

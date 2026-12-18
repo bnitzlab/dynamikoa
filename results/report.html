@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dynamikoa · Finding the cited paragraph</title>
+<style>
+:root{color:#1e2525;background:#fcfcfa;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.55;--ink:#1e2525;--quiet:#566160;--rule:#d5dbd7;--green:#116456;--red:#9c3f21}
+*{box-sizing:border-box}body{max-width:820px;margin:auto;padding:48px 36px 84px}
+h1,h2,h3,p,blockquote{margin:0}h1,h2,h3{letter-spacing:-.03em;line-height:1.15}
+h1{font-size:clamp(31px,5vw,44px);margin:16px 0 14px}h2{font-size:26px;margin-bottom:8px}h3{font-size:23px;margin:10px 0 12px}
+.kicker,.meta,small,summary,label,th{font-size:14px;color:var(--quiet)}.kicker{font-weight:600;color:var(--green);letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+a{color:var(--green);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--green);outline-offset:4px}
+.lead{font-size:18px;max-width:68ch}
+#scores button{font-variant-numeric:tabular-nums;min-height:28px;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:3px;color:var(--green)}
+#scores td{padding-block:5px}
+#scores td:nth-child(even){font-weight:600}
+#scores td:nth-child(odd):not(:first-child){color:var(--quiet)}
+#scores th{vertical-align:bottom}
+#board p+small{margin-top:12px}
+#board .baseline{margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:22px 0 10px;text-align:right}
+tr{border-bottom:1px solid var(--rule)}td,th{padding:9px 0 9px 8px}th{font-weight:500}td:first-child,th:first-child{text-align:left;padding-left:0}
+small{display:block}details{margin:14px 0}summary{cursor:pointer;color:var(--green);font-weight:550;width:fit-content}
+section{margin-top:40px}article{padding:28px 0 30px;border-top:1px solid var(--rule);scroll-margin-top:12px}article:first-of-type{margin-top:18px}
+.meta,.picks,.pick{display:flex;align-items:baseline;flex-wrap:wrap}.meta{justify-content:space-between;gap:6px}
+input{accent-color:var(--green);vertical-align:middle;margin:0 7px 2px 0;width:15px;height:15px}label,input{cursor:pointer}
+blockquote{font:21px/1.55 Georgia,serif;margin:14px 0 18px;border-left:3px solid #8db2a9;padding:4px 0 4px 18px;overflow-wrap:anywhere}
+mark{display:none;background:#ffe7a8;color:inherit}input:checked~blockquote mark{display:inline}
+.target a{font-weight:600;white-space:nowrap}
+.picks{margin:16px 0 12px;gap:9px 32px;font-size:14px}.pick{gap:9px}.pick span{font-weight:600}
+.yes,.yes a{color:var(--green)}.no,.no a{color:var(--red)}.pick a{color:var(--quiet)}
+.all{border-top:1px solid var(--rule);padding-top:22px;margin:0}.all summary{font-size:18px}
+.all small{margin:10px 0}.all table{font-size:14px}.all td:nth-child(2),.all th:nth-child(2){text-align:left}
+footer{color:var(--quiet);font-size:14px;padding-top:28px}
+@media(max-width:590px){body{padding:26px 18px 48px}table{font-size:14px}th{font-size:12px}td,th{padding-left:4px}.picks{display:grid}.meta{font-size:12px}.all table{font-size:12px}.all td:nth-child(n+3){white-space:nowrap}blockquote{font-size:19px;padding-left:12px}.lead{font-size:16px}h3{font-size:21px}}
+@media print{article{break-inside:avoid}input,label,.all{display:none}mark{display:inline!important;text-decoration:line-through}}
+#review{margin:26px 0 38px;padding:20px 0 26px;border-block:1px solid var(--rule);scroll-margin-top:18px}
+#review h2{font-size:23px;line-height:1.25;margin:22px 0 18px}
+#review h3{font-size:19px;margin:0}
+.toolbar,.paging{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px}
+.toolbar{justify-content:space-between}
+button,select{color:var(--ink);font:inherit;background:#fff;border:1px solid #bec9c4;border-radius:6px;min-height:34px;padding:5px 10px;cursor:pointer}
+select{max-width:100%}button:disabled{opacity:.35;cursor:default}#paperLink{margin-left:5px}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.caption{font:600 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--quiet)}
+.prose{font:19px/1.55 Georgia,serif;overflow-wrap:anywhere;margin-top:7px;min-width:0}
+.prose math{display:inline-block;vertical-align:middle;max-width:100%;overflow-x:auto;overflow-y:hidden;padding-block:.1em}
+#review mark{display:inline;background:#fce0ce;color:inherit}
+.raw{margin:14px 0 23px}
+.raw code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;padding-top:8px}
+#review .meta{margin:14px 0 8px}
+#prediction,.predicted{background:#fff0b8;border-radius:3px}
+#prediction,#truth{padding:12px 16px;font-size:18px}
+#truth,.cited{border-left:3px solid #77a79a}
+#answer{padding-top:3px}
+#context{padding:0;border:0;color:inherit;background:#fcfcfa;width:min(900px,96vw);max-width:100vw;height:92dvh;max-height:100dvh}
+#context[open]{display:flex;flex-direction:column}#context::backdrop{background:#15231f66}
+.dialogBar{padding:14px 22px;border-bottom:1px solid var(--rule)}
+.dialogBar .toolbar+.toolbar{margin-top:10px}
+#document{overflow:auto;overscroll-behavior:contain;padding:22px clamp(12px,4vw,48px);overflow-wrap:anywhere}
+#document .prose{font-size:18px;padding:9px 12px;scroll-margin:45px 0}
+#document .source .focus{background:#ccece5}
+#document h3{margin:20px 0 12px}
+#document .caption{display:block;margin-bottom:6px}
+#document a{font:14px -apple-system,BlinkMacSystemFont,sans-serif}
+@media(max-width:620px){
+#scores th{font-size:11px}
+#scores td{font-size:13px}
+#scores th:first-child{width:36%}
+.comparison{grid-template-columns:minmax(0,1fr);gap:14px}
+#review h2{font-size:20px;margin-top:16px}
+#review h3{font-size:17px}.prose,#prediction,#truth{font-size:17px}
+#context{width:100vw;height:100dvh}
+.dialogBar{padding:12px}
+.dialogBar .paging{gap:5px}
+.dialogBar button{font-size:13px;padding:4px 8px}
+#review .toolbar{gap:12px}
+#review .meta{font-size:13px}
+}
+</style></head>
+<body>
+<header><div class="meta"><p class="kicker">Dynamikoa &nbsp; / &nbsp; Masked cross-references</p><a href="fresh/report.html">April precision and coverage ↗</a></div>
+<h1>Finding the cited paragraph</h1>
+<div id="board" hidden>
+  <p class="lead" id="finding"></p>
+  <small>Each score counts exact matches out of 129. Weighted accuracy gives more credit for distant citations. Select a count to inspect that model on the current case.</small>
+  <table id="scores" aria-label="Leave-one-paper-out accuracy on GPU">
+    <thead><tr><th>Model</th><th>Layer<br>hits</th><th>Weighted</th><th>Head<br>hits</th><th>Weighted</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <small class="baseline" id="baselines"></small>
+  <details><summary>How we compared models</summary>
+    <small>We removed the links and surrounding reference words from the same 129 passages in 21 arXiv papers. For each paper we selected one layer mean and one individual head on the other 20, maximizing accuracy weighted by log₂(1 + paragraphs back). Every earlier paragraph competed. The table ranks models by their higher weighted score.</small>
+    <small>When we also chose the model on the other 20 papers, Qwen3.8-27B’s layer 40, head 7 won all 21 times. Gemma 4’s layer 36, head 5 agreed with it on 59 cases. Both were right on 26 of those 59. We checked agreement after seeing the scores.</small>
+    <small>All GPU runs used bfloat16 with attention scores recomputed in float32. Tokenization varies by model. Only full attention layers competed. The original CPU run below used float32 throughout. <a href="comparison.csv">Scores by distance</a> · <a href="model-picks.csv">All predictions</a> · <a href="model-rankings.csv">Full-sample rankings</a></small>
+  </details>
+</div>
+<div id="review" hidden>
+  <div class="toolbar">
+    <div class="paging">
+      <button type="button" id="prev" aria-label="Previous case">←</button>
+      <select id="choose" aria-label="Case"></select>
+      <button type="button" id="next" aria-label="Next case">→</button>
+    </div>
+    <div class="paging"><button id="read" type="button">Read in context</button>
+      <a id="paperLink" target="_blank" rel="noopener">arXiv ↗</a>
+    </div>
+  </div>
+  <h2 id="paperTitle"></h2>
+  <div class="comparison">
+    <div><div class="caption">Original passage</div><div class="prose" id="before"></div></div>
+    <div><div class="caption">With the reference removed</div><div class="prose" id="after"></div></div>
+  </div>
+  <details class="raw"><summary>Exact model selection</summary><code id="modelText"></code></details>
+  <div class="toolbar">
+    <h3>Model highlight</h3>
+    <div class="paging">
+      <select id="model" aria-label="Model"><option value="CPU">Qwen3-0.6B Base · CPU</option></select>
+      <select id="method" aria-label="Attention method"><option value="layer">Layer</option><option value="head">Head</option></select>
+    </div>
+  </div>
+  <div class="meta"><a id="predictionLink" target="_blank" rel="noopener"></a><b id="outcome"></b></div>
+  <div id="prediction" class="prose"></div>
+  <div id="answer">
+    <div class="meta"><span class="caption">Cited paragraph</span><a id="answerLink" target="_blank" rel="noopener"></a></div>
+    <div id="truth" class="prose"></div>
+  </div>
+  <dialog id="context" aria-labelledby="contextTitle">
+    <div class="dialogBar">
+      <div class="toolbar"><strong id="contextTitle">Paper text</strong><button id="close" aria-label="Close paper">Close</button></div>
+      <div class="toolbar">
+        <select id="version" aria-label="Paper version"><option value="original">Original</option><option value="masked">Masked</option></select>
+        <div class="paging"><button data-to="source">Selection</button><button data-to="model">Model highlight</button><button data-to="gold">Cited</button></div>
+      </div>
+    </div>
+    <div id="document" tabindex="0"></div>
+  </dialog>
+</div>
+<h2>Original CPU run · Qwen3-0.6B Base</h2>
+<p>With float32 on CPU, layer selection recovered <strong>24 of 129</strong> cited paragraphs. The six examples and index below show this run.</p>
+<table aria-label="Held-out recovery"><thead><tr><th>Method</th><th>Correct</th><th>Accuracy</th><th>Weighted</th></tr></thead>
+<tbody><tr><td>Layer mean</td><td>24 / 129</td><td><strong>18.6%</strong></td><td>14.6%</td></tr>
+<tr><td>Single head</td><td>15 / 129</td><td>11.6%</td><td>9.9%</td></tr>
+<tr><td>Previous paragraph</td><td>15 / 129</td><td>11.6%</td><td>3.6%</td></tr></tbody></table>
+<small>A match requires the exact cited paragraph. Weighted accuracy gives more credit for longer distances.</small>
+<details><summary>Distance breakdown and method</summary>
+<table aria-label="Correct by paragraph distance"><tr><th>Paragraphs back</th><th>Layer mean</th><th>Single head</th></tr>
+<tr><td>1</td><td>7 / 15</td><td>3 / 15</td></tr>
+<tr><td>2–5</td><td>7 / 37</td><td>4 / 37</td></tr>
+<tr><td>6–20</td><td>6 / 44</td><td>5 / 44</td></tr>
+<tr><td>21 or more</td><td>4 / 33</td><td>3 / 33</td></tr></table>
+<small>We tested 28 layers and 448 individual heads. For each unseen paper we selected the layer and head with the highest accuracy on the other 20 papers, weighting each example by log₂(1 + distance). Layer 17 won 20 of the 21 comparisons. Each earlier paragraph scores the mean of its five strongest attention weights from the selection. Layer scores average the 16 heads before taking the top five.</small>
+</details>
+<details><summary>Top layers and heads across all 129 cases</summary>
+<small>These rankings use every paper to choose the winners. The table above tests the choice on a paper left out of the ranking.</small>
+<table aria-label="Full sample ranking by weighted accuracy">
+<tr><th>Layer mean</th><th>Accuracy</th><th>Weighted</th></tr>
+<tr><td>Layer 17</td><td>19.4%</td><td>16.2%</td></tr>
+<tr><td>Layer 12</td><td>17.1%</td><td>14.8%</td></tr>
+<tr><td>Layer 19</td><td>18.6%</td><td>14.3%</td></tr>
+<tr><th>Single head</th><th>Accuracy</th><th>Weighted</th></tr>
+<tr><td>Layer 17 · Head 13</td><td>21.7%</td><td>18.0%</td></tr>
+<tr><td>Layer 12 · Head 2</td><td>16.3%</td><td>17.5%</td></tr>
+<tr><td>Layer 15 · Head 14</td><td>17.8%</td><td>17.4%</td></tr>
+</table><small>Layers are numbered 1–28 and heads 0–15. Adding papers can change which head wins each comparison, even for earlier examples.</small>
+</details></header>
+<section><h2>Six examples</h2>
+<small>Select a case number to inspect it above. The quotes show the masked selections with math typeset for readability. Reveal the removed words or follow a link to check the original. L means layer and H means head.</small><article id="case-44">
+    <div class="meta"><span>Case 044 &nbsp; / &nbsp; 58 paragraphs back</span><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p8">2503.00406v1 ↗</a></div>
+    <h3>A relevant paragraph still scores zero</h3>
+    <input id="reveal44" type="checkbox"><label for="reveal44">Show removed words</label>
+    <blockquote>Any leaves that share a parent have identical labels mod <i>n</i><mark> by Lemma 3.2</mark> and, in particular, the same parity as <i>n</i> is even.</blockquote>
+    <p class="target"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem2.p1">Lemma 3.2 ↗</a> &nbsp; The cited lemma compares the labels in two neighborhoods. Applying it to sibling leaves gives the equality used here.</p>
+    <div class="picks"><div class="pick"><span>L17</span><b class="no">Miss</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem2.p1">1 paragraph back</a></div><div class="pick"><span>L17 · H13</span><b class="no">Miss</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem2.p1">1 paragraph back</a></div></div>
+    <p>Both choices point to Lemma 6.2, the statement being proved. It describes the parity pattern, but the paper cites the earlier rule that explains it.</p>
+    </article>
+<article id="case-102">
+    <div class="meta"><span>Case 102 &nbsp; / &nbsp; 33 paragraphs back</span><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S3.p10">2503.00859v1 ↗</a></div>
+    <h3>The same result with different symbols</h3>
+    <input id="reveal102" type="checkbox"><label for="reveal102">Show removed words</label>
+    <blockquote>The number λ = |<i>Y</i> ∩ <i>Ly</i>| does not depend on <i>y</i> ∈ <i>Y</i><mark> by Lemma 2.1</mark>.</blockquote>
+    <p class="target"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop1.p1">Lemma 2.1 ↗</a> &nbsp; The lemma states the same invariance for |X ∩ Hx|. The proof changes X to Y and H to L.</p>
+    <div class="picks"><div class="pick"><span>L17</span><b class="yes">Match</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop1.p1">33 paragraphs back</a></div><div class="pick"><span>L17 · H13</span><b class="yes">Match</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop1.p1">33 paragraphs back</a></div></div>
+    <p>Both choices recover the lemma across 33 paragraphs. Much of the sentence structure survives the change of notation.</p>
+    </article>
+<article id="case-117">
+    <div class="meta"><span>Case 117 &nbsp; / &nbsp; 38 paragraphs back</span><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S4.p9">2503.00970v1 ↗</a></div>
+    <h3>The layer finds the convergence argument</h3>
+    <input id="reveal117" type="checkbox"><label for="reveal117">Show removed words</label>
+    <blockquote><mark>From Lemma 2.2, </mark>we can find a subsequence <i>K</i><sub>i<sub>j</sub></sub>, such that <i>K</i><sub>i<sub>j</sub></sub> → <i>K</i> for some <i>K</i> ∈ 𝒦(<i>C</i>, ω).</blockquote>
+    <p class="target"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S2.Thmtheorem2.p1">Lemma 2.2 ↗</a> &nbsp; The cited lemma guarantees a convergent subsequence under uniform distance bounds.</p>
+    <div class="picks"><div class="pick"><span>L17</span><b class="yes">Match</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S2.Thmtheorem2.p1">38 paragraphs back</a></div><div class="pick"><span>L17 · H13</span><b class="no">Miss</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S4.p7">2 paragraphs back</a></div></div>
+    <p>The layer finds that guarantee. The individual head picks a nearby argument about a sequence approaching a supremum.</p>
+    </article>
+<article id="case-85">
+    <div class="meta"><span>Case 085 &nbsp; / &nbsp; 6 paragraphs back</span><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p6">2503.00798v1 ↗</a></div>
+    <h3>The single head gets the right bound</h3>
+    <input id="reveal85" type="checkbox"><label for="reveal85">Show removed words</label>
+    <blockquote>If <i>d</i><sub>G</sub>(<i>r</i>, <i>y</i>) = <i>k</i>, then <i>y</i> ∈ <i>S</i> and we are done<mark> by Lemma 9</mark>.</blockquote>
+    <p class="target"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9 ↗</a> &nbsp; The cited lemma bounds the distance in H between adjacent vertices at the same distance from the root in G.</p>
+    <div class="picks"><div class="pick"><span>L17</span><b class="no">Miss</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS1.p8">8 paragraphs back</a></div><div class="pick"><span>L17 · H13</span><b class="yes">Match</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">6 paragraphs back</a></div></div>
+    <p>The head finds this bound. The layer picks a different proof about preserving the distance from the root itself.</p>
+    </article>
+<article id="case-63">
+    <div class="meta"><span>Case 063 &nbsp; / &nbsp; 20 paragraphs back</span><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS2.p4">2503.00644v1 ↗</a></div>
+    <h3>Masking leaves almost no clue</h3>
+    <input id="reveal63" type="checkbox"><label for="reveal63">Show removed words</label>
+    <blockquote>In order to prove<mark> Theorem 1.3</mark> we need a lemma which plays a key role in the proof.</blockquote>
+    <p class="target"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Theorem 1.3 ↗</a> &nbsp; The theorem gives conditions under which a graph must contain a clique of four vertices.</p>
+    <div class="picks"><div class="pick"><span>L17</span><b class="no">Miss</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p11">18 paragraphs back</a></div><div class="pick"><span>L12 · H2</span><b class="no">Miss</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS2.p1">5 paragraphs back</a></div></div>
+    <p>Neither choice identifies the theorem. The selection mentions no graph, clique or numerical condition. The next sentence gives useful context, but a causal model cannot see it here.</p>
+    </article>
+<article id="case-18">
+    <div class="meta"><span>Case 018 &nbsp; / &nbsp; 2 paragraphs back</span><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p8">2503.00189v1 ↗</a></div>
+    <h3>A close match in both wording and distance</h3>
+    <input id="reveal18" type="checkbox"><label for="reveal18">Show removed words</label>
+    <blockquote><mark>By Corollary 2.4, </mark>at most one monochromatic red hyperedge can be created by coloring vertex <i>h</i>(<i>g</i>) red, which is <i>g</i>.</blockquote>
+    <p class="target"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn4.p1">Corollary 2.4 ↗</a> &nbsp; The corollary limits how many all-red hyperedges one coloring step can create.</p>
+    <div class="picks"><div class="pick"><span>L17</span><b class="yes">Match</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn4.p1">2 paragraphs back</a></div><div class="pick"><span>L17 · H13</span><b class="yes">Match</b><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn4.p1">2 paragraphs back</a></div></div>
+    <p>Both choices recover the corollary. The sentence applies the same rule to a particular vertex and repeats much of its wording.</p>
+    </article></section><details class="all"><summary>Check all 129 references on arXiv</summary>
+<small>Choose a case number to compare passages. The other links open the cited statement and predictions on arXiv. Numbers after the dot show how many paragraphs back each link goes. Case numbers follow the CSV order.</small>
+<table aria-label="All cross-references"><tr><th>Case</th><th>Cited</th><th>Layer</th><th>Head</th></tr><tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p6">001</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.Thmtheorem1.p1">Theorem 1.1</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p3">Miss · 4</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p3">Miss · 4</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p10">002</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.Thmtheorem2.p1">Theorem 1.2</a> · 1</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.Thmtheorem2.p1">Match · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p8">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p16">003</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.Thmtheorem4.p1">Theorem 1.4</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p10">Miss · 8</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p10">Miss · 8</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S2.SS4.p2">004</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S2.Thmtheorem3.p1">Proposition 2.3</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p6">Miss · 33</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00021v1#S1.p6">Miss · 33</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00153v1#S3.SS2.p5">005</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00153v1#S3.Thmtheorem1.p1">Theorem 3.1</a> · 5</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00153v1#S2.p9">Miss · 32</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00153v1#S1.p11">Miss · 57</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00157v1#S2.SS2.p5">006</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00157v1#Thmthm2.p1">Theorem 2</a> · 3</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00157v1#Thmthm2.p1">Match · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00157v1#Thmassu1.p1">Miss · 11</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.p1">007</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S2.Thmdefinition15.p1">Definition 2.15</a> · 33</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.Thmdefinition4.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.Thmdefinition3.p1">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.p8">008</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.Thmdefinition7.p1">Corollary 3.7</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.Thmdefinition9.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.Thmdefinition9.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.p10">009</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.Thmdefinition10.p1">Lemma 3.10</a> · 3</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.p9">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.p9">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S4.p5">010</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.Thmdefinition10.p1">Lemma 3.10</a> · 13</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S3.p11">Miss · 9</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00181v1#S4.p3">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.p5">011</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.Thmdfn1.p1">Theorem 1.1</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#abstract1.1">Miss · 8</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#abstract1.1">Miss · 8</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.p8">012</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.Thmdfn5.p1">Theorem 1.5</a> · 1</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.Thmdfn5.p1">Match · 1</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.Thmdfn5.p1">Match · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.p10">013</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.Thmdfn4.p1">Theorem 1.4</a> · 5</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.p8">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.p8">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.p17">014</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.Thmdfn7.p1">Claim 1.7</a> · 9</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#abstract1.2">Miss · 27</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#abstract1.2">Miss · 27</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p4">015</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn1.p1">Claim 2.1</a> · 2</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn1.p1">Match · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p3">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p6">016</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn2.p1">Claim 2.2</a> · 3</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn2.p1">Match · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn3.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p7">017</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn3.p1">Corollary 2.3</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p5">Miss · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p1">Miss · 9</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p8">018</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn4.p1">Corollary 2.4</a> · 2</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn4.p1">Match · 2</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn4.p1">Match · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p9">019</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.Thmdfn3.p1">Corollary 2.3</a> · 7</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p8">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p8">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S3.p1">020</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S1.Thmdfn9.p1">Theorem 1.9</a> · 25</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#abstract1.2">Miss · 47</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00189v1#S2.p1">Miss · 18</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.SS2.p8">021</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.Thmteo8.p1">Proposition 3.8</a> · 1</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.Thmteo8.p1">Match · 1</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.Thmteo8.p1">Match · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.SS2.p17">022</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.Thmteo10.p1">Lemma 3.10</a> · 5</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.SS2.p15">Miss · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00212v1#S3.SS2.p16">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.p4">023</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Theorem 7</a> · 1</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Match · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S1.p2">Miss · 29</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.SS2.p2">024</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Theorem 7</a> · 8</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.p3">Miss · 9</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.p3">Miss · 9</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.SS2.p2">025</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem8.p1">Theorem 8</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S1.p2">Miss · 36</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmlemma1.p1">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.SS2.p2">026</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Theorem 7</a> · 8</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S1.p2">Miss · 36</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem8.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.SS2.p3">027</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Theorem 7</a> · 9</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.p4">Miss · 8</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.p4">Miss · 8</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmlemma2.p2">028</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem1.p1">Theorem 1</a> · 37</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.SS2.p2">Miss · 5</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.SS2.p2">Miss · 5</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmlemma2.p2">029</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Theorem 7</a> · 13</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem3.p1">Miss · 29</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem3.p1">Miss · 29</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx1.p2">030</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem10.p1">Theorem 10</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem3.p1">Miss · 35</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx1.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx1.p2">031</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem11.p1">Theorem 11</a> · 3</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmlemma2.p2">Miss · 6</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx1.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx1.p2">032</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Theorem 7</a> · 19</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmlemma2.p2">Miss · 6</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmlemma2.p2">Miss · 6</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx2.p4">033</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem7.p1">Theorem 7</a> · 32</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem4.p1">Miss · 45</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem4.p1">Miss · 45</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S5.p2">034</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmtheorem12.p1">Theorem 12</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S5.p1">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#S2.SS1.p1">Miss · 33</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx3.p2">035</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmlemma3.p1">Lemma 3</a> · 3</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx3.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00222v1#Thmreptheoremx3.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00318v1#S2.SS4.p8">036</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00318v1#S2.Thmthm14.p1">Theorem 2.14</a> · 5</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00318v1#S1.p7">Miss · 61</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00318v1#S2.SS4.p7">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p2">037</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem8.p1">Lemma 3.8</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.Thmtheorem1.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem6.p1">Miss · 9</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p5">038</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem2.p1">Lemma 3.2</a> · 23</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.Thmtheorem2.p1">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S1.p1">Miss · 39</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p8">039</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem2.p1">Lemma 3.2</a> · 27</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p5">Miss · 4</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S1.p1">Miss · 43</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p14">040</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.Thmtheorem4.p1">Theorem 4.4</a> · 5</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.Thmtheorem5.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.Thmtheorem5.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p15">041</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem2.p1">Lemma 3.2</a> · 36</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p8">Miss · 9</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S2.p3">Miss · 46</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S5.p6">042</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem8.p1">Lemma 3.8</a> · 30</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem8.p1">Match · 30</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S5.Thmtheorem3.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p2">043</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem2.p1">Lemma 3.2</a> · 51</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S4.p8">Miss · 24</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p1">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p8">044</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S3.Thmtheorem2.p1">Lemma 3.2</a> · 58</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem2.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem2.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p12">045</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem2.p1">Lemma 6.2</a> · 6</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#abstract1.1">Miss · 80</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S2.p2">Miss · 74</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p20">046</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem3.p1">Lemma 6.3</a> · 10</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p19">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p19">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.p21">047</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem4.p1">Lemma 6.4</a> · 5</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem5.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00406v1#S6.Thmtheorem5.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S3.p4">048</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S3.Thmtheorem1.p1">Proposition 3.1</a> · 2</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S3.Thmtheorem1.p1">Match · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S3.p2">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S4.p11">049</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S4.Thmtheorem5.p1">Theorem 4.5</a> · 4</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S4.Thmtheorem5.p1">Match · 4</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00472v1#S4.Thmtheorem5.p1">Match · 4</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S2.p8">050</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem3.p1">Proposition 3</a> · 4</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem3.p1">Match · 4</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S1.p3">Miss · 15</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S2.p18">051</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem9.p1">Lemma 9</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem10.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S2.p16">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S3.p1">052</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem10.p1">Theorem 10</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#abstract1.1">Miss · 35</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem5.p1">Miss · 16</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S3.p2">053</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem9.p1">Lemma 9</a> · 7</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem11.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem11.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S3.p13">054</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem8.p1">Proposition 8</a> · 22</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S3.p12">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem10.p1">Miss · 15</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S4.p23">055</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem12.p1">Theorem 12</a> · 20</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem13.p1">Miss · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S1.p5">Miss · 68</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S4.p25">056</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#Thmtheorem13.p1">Corollary 13</a> · 6</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S4.p24">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00558v1#S2.p8">Miss · 58</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p4">057</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem1.p1">Theorem 1.1</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#abstract1.1">Miss · 5</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem1.p1">Match · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p9">058</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem2.p1">Theorem 1.2</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#abstract1.1">Miss · 11</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p1">Miss · 10</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p10">059</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Theorem 1.3</a> · 1</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Match · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p9">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p11">060</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Theorem 1.3</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p7">Miss · 6</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p5">Miss · 8</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS1.p1">061</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Theorem 1.3</a> · 6</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Match · 6</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p6">Miss · 11</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS1.p7">062</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Theorem 1.3</a> · 14</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Match · 14</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Match · 14</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS2.p4">063</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Theorem 1.3</a> · 20</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.p11">Miss · 18</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS2.p1">Miss · 5</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p4">064</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S1.Thmtheorem3.p1">Theorem 1.3</a> · 40</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p2">Miss · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem2.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p5">065</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.Thmtheorem5.p1">Lemma 2.5</a> · 20</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS1.p2">Miss · 34</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.SS2.p7">Miss · 17</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p7">066</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem1.p1">Observation 3.1</a> · 8</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem3.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S2.Thmtheorem5.p1">Miss · 23</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p9">067</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem2.p1">Fact 3.2</a> · 8</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem4.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem4.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p19">068</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem8.p1">Corollary 3.8</a> · 3</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p16">Miss · 5</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p16">Miss · 5</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.p23">069</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem9.p1">Claim 3.9</a> · 7</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem11.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00644v1#S3.Thmtheorem11.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.p6">070</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S1.p5">Miss · 40</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S2.Thmtheo1.p1">Miss · 34</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.p1">071</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 5</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S1.p7">Miss · 41</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S1.p1">Miss · 47</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p1">072</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 6</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S1.p4">Miss · 45</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.p3">Miss · 16</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p2">073</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 8</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.Thmtheo1.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p1">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p5">074</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 11</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p1">Miss · 5</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p1">Miss · 5</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p6">075</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.Thmtheo2.p1">Corollary 4.2</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p5">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p5">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p11">076</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 20</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.Thmtheo3.p1">Miss · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.Thmtheo3.p1">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS2.p3">077</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 27</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p11">Miss · 7</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS1.p11">Miss · 7</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S5.p4">078</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 35</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.SS2.p2">Miss · 10</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S5.p3">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S5.SS1.p1">079</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S3.Thmtheo8.p1">Theorem 3.8</a> · 38</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.Thmtheo1.p1">Miss · 31</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00662v1#S4.Thmtheo1.p1">Miss · 31</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S1.p6">080</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem3.p1">Theorem 3</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S1.p5">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S1.p5">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S1.p8">081</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem3.p1">Theorem 3</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S1.p6">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S1.p6">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S2.SS2.p12">082</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmproposition2.p1">Proposition 2</a> · 22</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S2.SS2.p4">Miss · 12</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S2.SS2.p9">Miss · 5</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p2">083</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem5.p1">Lemma 5</a> · 30</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS1.p2">Miss · 14</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS1.p2">Miss · 14</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p5">084</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p1">Miss · 5</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p1">Miss · 5</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p6">085</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9</a> · 6</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS1.p8">Miss · 8</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Match · 6</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p6">086</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem5.p1">Lemma 5</a> · 35</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p2">Miss · 5</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p2">Miss · 5</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p6">087</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9</a> · 6</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem10.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem10.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p8">088</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9</a> · 8</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p6">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p6">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p9">089</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9</a> · 9</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p8">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p8">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p13">090</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem10.p1">Lemma 10</a> · 10</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p6">Miss · 9</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S2.SS2.p1">Miss · 58</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p14">091</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9</a> · 17</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem12.Thmclaim1.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem12.Thmclaim1.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p15">092</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem9.p1">Lemma 9</a> · 18</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p14">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p14">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p17">093</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmproposition1.p1">Proposition 1</a> · 71</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p7">Miss · 14</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p7">Miss · 14</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p18">094</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem12.Thmclaim1.p1">Claim 12.1</a> · 6</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem12.Thmclaim1.p1">Match · 6</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmtheorem12.Thmclaim1.p1">Match · 6</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p26">095</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#Thmproposition1.p1">Proposition 1</a> · 83</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p17">Miss · 12</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00798v1#S3.SS2.p17">Miss · 12</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p9">096</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.Thmprop1.p1">Theorem 1.1</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p8">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p8">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p9">097</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.Thmprop1.p1">Theorem 1.1</a> · 1</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p4">Miss · 6</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p8">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p10">098</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.Thmprop1.p1">Theorem 1.1</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p8">Miss · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p8">Miss · 3</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.p11">099</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.Thmprop2.p1">Theorem 1.2</a> · 1</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.Thmprop2.p1">Match · 1</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S1.Thmprop2.p1">Match · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.SS3.p6">100</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop6.p1">Lemma 2.6</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop7.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop7.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S3.Thmprop5.p1">101</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop7.p1">Lemma 2.7</a> · 14</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S3.Thmprop1.p1">Miss · 9</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S3.Thmprop1.p1">Miss · 9</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S3.p10">102</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop1.p1">Lemma 2.1</a> · 33</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop1.p1">Match · 33</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop1.p1">Match · 33</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.p4">103</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop2.p1">Lemma 2.2</a> · 41</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop3.p1">Miss · 1</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop2.p1">Match · 41</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.p7">104</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop2.p1">Lemma 4.2</a> · 7</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop2.p1">Match · 7</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop2.p1">Match · 7</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.p8">105</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop2.p1">Lemma 4.2</a> · 9</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop2.p1">Match · 9</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop2.p1">Match · 9</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.p9">106</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop5.p1">Lemma 2.5</a> · 38</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop5.p1">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop5.p1">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.p9">107</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S2.Thmprop4.p1">Lemma 2.4</a> · 39</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop5.p1">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop5.p1">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.p11">108</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S3.Thmprop4.p1">Corollary 3.4</a> · 23</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop3.p1">Miss · 11</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00859v1#S4.Thmprop3.p1">Miss · 11</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.SS2.SSS0.Px1.p3">109</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem1.p1">Lemma 2.1</a> · 15</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem5.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem5.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem16.p1">110</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem1.p1">Lemma 2.1</a> · 49</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem14.p1">Miss · 3</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem7.p1">Miss · 30</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.SS3.SSS0.Px2.p3">111</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem4.p1">Definition 2.4</a> · 40</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.Thmtheorem4.p1">Match · 40</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00921v1#S2.SS2.SSS0.Px2.p11">Miss · 23</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p3">112</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.Thmlemma1.p1">Lemma 3.1</a> · 2</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S1.p1">Miss · 38</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.Thmlemma1.p1">Match · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p8">113</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.Thmlemma1.p1">Lemma 3.1</a> · 9</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p7">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p7">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p8">114</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S2.Thmcorollary2.p1">Corollary 2.2</a> · 14</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p7">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p7">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S4.p2">115</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S2.Thmtheorem1.p1">Theorem 2.1</a> · 27</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p8">Miss · 2</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00949v1#S3.p8">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S3.p9">116</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S2.Thmtheorem1.p1">Definition 2.1</a> · 27</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S3.Thmtheorem4.p1">Miss · 6</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S3.Thmtheorem4.p1">Miss · 6</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S4.p9">117</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S2.Thmtheorem2.p1">Lemma 2.2</a> · 38</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S2.Thmtheorem2.p1">Match · 38</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00970v1#S4.p7">Miss · 2</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#S2.p14">118</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#Thmtheorem3.p1">Lemma 3</a> · 3</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#Thmtheorem4.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#Thmtheorem4.p1">Miss · 1</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#S2.p26">119</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#Thmtheorem5.p1">Claim 5</a> · 10</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#S2.p25">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.00990v1#S2.p22">Miss · 4</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S2.p6">120</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem1.p1">Theorem 1</a> · 14</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem1.p1">Match · 14</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#abstract1.3">Miss · 22</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S3.SS1.p1">121</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem6.p1">Lemma 6</a> · 13</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S2.p5">Miss · 16</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S2.p5">Miss · 16</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS1.p5">122</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem11.p1">Proposition 11</a> · 4</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S2.p6">Miss · 30</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S2.p6">Miss · 30</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS3.p3">123</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem7.p1">Lemma 7</a> · 51</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS1.p3">Miss · 28</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS1.p3">Miss · 28</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS4.p9">124</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem14.p1">Lemma 14</a> · 10</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem16.p1">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS2.p2">Miss · 35</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS5.p1">125</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem15.p1">Proposition 15</a> · 6</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS4.p9">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS4.p1">Miss · 12</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS5.p10">126</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem17.p1">Lemma 17</a> · 11</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS5.p9">Miss · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS5.p4">Miss · 6</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS5.p13">127</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem14.p1">Lemma 14</a> · 27</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS5.p1">Miss · 16</a></td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem14.p1">Match · 27</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS5.p14">128</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#Thmtheorem7.p1">Lemma 7</a> · 81</td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS3.p3">Miss · 30</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01032v1#S4.SS3.p3">Miss · 30</a></td></tr>
+<tr><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01503v1#S4.SS3.p2">129</a></td><td><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01503v1#S4.Thmtheorem3.p1">Proposition 4.3</a> · 1</td><td class="yes"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01503v1#S4.Thmtheorem3.p1">Match · 1</a></td><td class="no"><a target="_blank" rel="noopener" href="https://arxiv.org/html/2503.01503v1#S4.SS1.p4">Miss · 13</a></td></tr></table></details><footer>Selections contain up to 96 tokens within the first 12,288 tokens of each paper. The model had access to the preceding text. Masking can leave broken grammar or remove the only clue to the answer.</footer>
+<script src="../.arxiv/reader.js"></script>
+<script>
+if (window.benchmarkData) {
+  const {papers, cases, models = {}, summary = []} = window.benchmarkData;
+  const el = id => document.getElementById(id);
+  const review = el('review'), choice = el('choose'), method = el('method');
+  const model = el('model');
+  const names = {'0.6B':'Qwen3-0.6B Base', '1.7B':'Qwen3-1.7B Base', '32B':'Qwen3-32B',
+    'Qwen3.8':'Qwen3.8-27B', OLMo:'AllenAI OLMo 3 7B', Phi:'Microsoft Phi-4 14B',
+    NeMo:'Mistral NeMo Base 12B', Gemma:'Google Gemma 4 31B', BM25:'BM25', Previous:'Previous paragraph'};
+  const current = () => ({...cases[choice.selectedIndex], ...models[model.value]?.[choice.selectedIndex]});
+  const pick = r => r[r.layer ? method.value + '_pick' : 'layer_pick'];
+  const dialog = el('context'), container = el('document'), version = el('version');
+  const key = (n, name='CPU', kind='layer') => '#inspect-' + n + '/' + name + '/' + kind;
+  const percent = score => (100 * score).toFixed(1) + '%';
+  const ranked = summary.filter(s => s.checkpoint).sort((a,b) => b.weighted_accuracy - a.weighted_accuracy);
+  if (ranked.length) {
+    const top = ranked[0];
+    const selected = new Set(models[top.model].map(r => r[top.method]));
+    const winner = selected.size === 1 ? [...selected][0].replace('L','layer ').replace('.H',', head ') : null;
+    el('finding').textContent = names[top.model] + ' led with ' + top.correct + ' of ' + top.total +
+      ' citations recovered (' + percent(top.accuracy) + '). ' + (winner
+        ? 'All 21 paper splits selected ' + winner + '.'
+        : 'Each choice of ' + top.method + ' used the other 20 papers.');
+    for (const name of new Set(ranked.map(s => s.model))) {
+      model.add(new Option(names[name], name));
+      const row = el('scores').tBodies[0].insertRow();
+      row.insertCell().textContent = names[name];
+      for (const kind of ['layer','head']) {
+        const stat = ranked.find(s => s.model === name && s.method === kind);
+        const button = document.createElement('button');
+        button.textContent = stat.correct;
+        button.setAttribute('aria-label', names[name] + ' ' + kind + ', ' + stat.correct + ' correct');
+        button.onclick = () => {
+          model.value = name;
+          method.value = kind;
+          move(Number(choice.value));
+          review.scrollIntoView();
+          model.focus({preventScroll:true});
+        };
+        row.insertCell().append(button);
+        row.insertCell().textContent = percent(stat.weighted_accuracy);
+      }
+    }
+    el('baselines').textContent = summary.filter(s => !s.checkpoint).map(s => {
+      model.add(new Option(names[s.model],s.model));
+      return names[s.model] + ' found ' + s.correct + ' of ' + s.total + ' (' + percent(s.weighted_accuracy) + ' weighted).';
+    }).join(' ');
+    el('board').hidden = false;
+  }
+  const distance = (row, index) => {
+    const n = row.source - index;
+    return n + (n === 1 ? ' paragraph back' : ' paragraphs back');
+  };
+  const sourceURL = (row, index) =>
+    'https://arxiv.org/html/' + row.paper + '#' + papers[row.paper].paragraphs[index].id;
+  function link(id, row, index) {
+    const name = papers[row.paper].paragraphs[index].label;
+    el(id).href = sourceURL(row, index);
+    el(id).textContent = (name ? name + ' · ' : '') + distance(row, index) + ' ↗';
+  }
+  function jump(id) {
+    const block = el('block-' + id).querySelector('.focus') || el('block-' + id);
+    container.scrollTop += block.getBoundingClientRect().top - container.getBoundingClientRect().top - 44;
+  }
+  function showPaper(destination) {
+    const r = current(), paper = papers[r.paper];
+    const predicted = pick(r);
+    const fragment = document.createDocumentFragment();
+    const title = document.createElement('h2');
+    title.textContent = paper.title;
+    fragment.append(title);
+    const note = document.createElement('small');
+    note.textContent = 'Extracted paragraphs with typeset math. The masked version removes all eligible references together. The full layout and figures are on arXiv.';
+    fragment.append(note);
+    paper.paragraphs.forEach((p, index) => {
+      if (p.heading) {
+        const heading = document.createElement('h3');
+        heading.textContent = p.heading;
+        fragment.append(heading);
+      }
+      const block = document.createElement('div');
+      block.className = 'prose';
+      block.id = 'block-' + index;
+      const labels = [];
+      if (index === r.source) { block.classList.add('source'); labels.push('Selection'); }
+      if (index === predicted) { block.classList.add('predicted'); labels.push('Model highlight'); }
+      if (index === r.target) { block.classList.add('cited'); labels.push('Cited paragraph'); }
+      if (p.label) labels.push(p.label);
+      if (labels.length) {
+        const tag = document.createElement('span');
+        tag.className = 'caption';
+        tag.textContent = labels.join(' · ');
+        block.append(tag);
+      }
+      const text = document.createElement('span');
+      text.innerHTML = version.value === 'original' && p.original ? p.original : p.text;
+      if (index === r.source) {
+        const focus = text.querySelector('[data-start="' + r.start + '"]');
+        focus.className = 'focus';
+        if (version.value === 'original') focus.innerHTML = r.original;
+      }
+      block.append(text);
+      fragment.append(block);
+    });
+    container.replaceChildren(fragment);
+    if (!dialog.open) dialog.showModal();
+    jump(destination);
+  }
+  function render() {
+    const i = choice.selectedIndex, r = current(), paper = papers[r.paper];
+    el('prev').disabled = !i;
+    el('next').disabled = i === cases.length - 1;
+    el('paperTitle').textContent = paper.title;
+    el('paperLink').href = sourceURL(r, r.source);
+    el('before').innerHTML = r.original;
+    el('after').innerHTML = r.masked;
+    el('modelText').textContent = r.raw;
+    method.hidden = !r.layer;
+    if (r.layer) {
+      method.options[0].text = 'Layer ' + r.layer.slice(1) + ' mean';
+      const [layer, head] = r.head.slice(1).split('.H');
+      method.options[1].text = 'Layer ' + layer + ' · Head ' + head;
+    }
+    const predicted = pick(r), match = predicted === r.target;
+    el('prediction').innerHTML = paper.paragraphs[predicted].text;
+    el('truth').innerHTML = paper.paragraphs[r.target].text;
+    el('answer').hidden = match;
+    el('outcome').textContent = match ? 'Matches the citation' : 'Miss';
+    el('outcome').className = match ? 'yes' : 'no';
+    link('predictionLink', r, predicted);
+    link('answerLink', r, r.target);
+  }
+  function navigate(n, scroll) {
+    if (!Number.isInteger(n) || n < 1 || n > cases.length) return;
+    choice.value = n;
+    render();
+    if (scroll) review.scrollIntoView();
+  }
+  function move(n) {
+    history.replaceState(null,'',key(n,model.value,method.value));
+    navigate(n, false);
+  }
+  cases.forEach((r,i) => choice.add(new Option('Case ' + String(i+1).padStart(3,'0') + ' / ' + cases.length,i+1)));
+  choice.onchange = () => move(Number(choice.value));
+  model.onchange = method.onchange = () => move(Number(choice.value));
+  el('prev').onclick = () => move(choice.selectedIndex);
+  el('next').onclick = () => move(choice.selectedIndex + 2);
+  el('read').onclick = () => {version.value = 'original'; showPaper(cases[choice.selectedIndex].source);};
+  el('close').onclick = () => dialog.close();
+  version.onchange = () => showPaper(cases[choice.selectedIndex].source);
+  for (const b of dialog.querySelectorAll('button[data-to]')) {
+    b.onclick = () => {
+      const r = current();
+      jump({source:r.source, model:pick(r), gold:r.target}[b.dataset.to]);
+    };
+  }
+  function inspect(a,n) {
+    a.href = key(n);
+    a.removeAttribute('target');
+    a.onclick = event => {
+      event.preventDefault();
+      history.pushState(null, '', key(n));
+      model.value = 'CPU';
+      method.value = 'layer';
+      navigate(n,true);
+    };
+  }
+  document.querySelectorAll('.all tr td:first-child a').forEach((a,i) => inspect(a,i+1));
+  for (const article of document.querySelectorAll('article')) {
+    const a = document.createElement('a');
+    a.textContent = article.querySelector('.meta span').textContent;
+    inspect(a,Number(article.id.slice(5)));
+    article.querySelector('.meta span').replaceWith(a);
+  }
+  const fromHash = () => {
+    const match = location.hash.match(/^#inspect-(\d+)(?:\/([\w.]+)\/(layer|head))?$/);
+    const top = !match && ranked[0];
+    model.value = top ? top.model : models[match?.[2]] ? match[2] : 'CPU';
+    method.value = top ? top.method : match?.[3] || 'layer';
+    const n = Number(match?.[1]);
+    navigate(n >= 1 && n <= cases.length ? n : (top ? 117 : 44), Boolean(match));
+  };
+  review.hidden = false;
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+}
+</script>
+</body></html>
