@@ -1,4 +1,6 @@
-# Qwen3.8-27B linear scorer
+# Original Qwen3.8-27B linear scorer (386 features)
+
+This protocol documents the previous experiment. The [current specification](../../SPEC.md#scoring) uses only the 384 head scores. See the [feature comparison](ablation.csv).
 
 - **Split.** Train on exactly 2,000 masked references, starting with the 393 March and April cases. Continue through monthly math.CO, math.MG and math.PR HTML listings from May 2025, interleaving the three subjects. Hold out 400 references from November onward. Stop at each quota, even mid-paper. No arXiv ID or identical masked selection may cross splits.
 - **Inputs.** Keep the original eligibility and masking rules. Run the frozen Qwen3.8-27B checkpoint from April on every paper. For every earlier paragraph, use the top-five token-pair mean from each of 384 full attention heads, L40.H7 token coverage and log₂(1 + paragraph distance). No candidate prefilter, label text, paragraph ID, paper ID or theorem metadata as features.

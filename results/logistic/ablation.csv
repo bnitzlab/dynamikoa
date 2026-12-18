@@ -1,0 +1,5 @@
+features,C,total,hits10,hits30,hits50,hits100,distant,distant_hits,delta30_vs_heads_low,delta30_vs_heads_high
+heads,0.01,400,37.0,106.0,158.0,242.0,87,35,0.0,0.0
+heads + coverage,0.01,400,37.0,103.0,157.0,238.0,87,37,-0.07273,0.027778
+heads + distance,0.01,400,36.0,106.0,159.0,243.0,87,34,-0.048785,0.026786
+heads + coverage + distance,0.01,400,37.0,103.0,158.0,240.0,87,35,-0.066667,0.017391
