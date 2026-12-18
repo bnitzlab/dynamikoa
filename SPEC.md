@@ -1,10 +1,55 @@
 # Dynamikoa
 
-**Can a language model’s attention guide a reader through a scientific paper?** For BNITZ, a dynamic highlight means *this matters for the passage you selected*.
+**Can a language model’s attention guide a reader through a scientific paper?** For BNITZ, a dynamic highlight means *this matters for the passage you selected*. This is different from the static nature of current highlighting that you indicate "this matters in general". Dynamic/relative highlighting vs static/absolute highlighting. 
 
-## Interaction
+## Chrome Extension
 
-Select words, a sentence or a paragraph. Highlight the highest-scoring earlier paragraph in full. Update the highlight when the selection changes and remove it when cleared. The clearing gesture is still open.
+Eventually, it will be provided as a chrome extension to support HTML version of arXiv papers. The user, given a scientific paper, will select a bunch of words, a sentence or a paragraph (block cross-paragraph highlighting). This is referred to as the selected tokens $T$. 
+
+Dynamikoa will highlight the earlier paragraph (in full) that is mostly relevant to understand the selected passage $T$. The procedure to update the highlight when the selection changes or remove it when cleared still has to be defined.
+
+## Infra
+
+The infra section refers to the choice of the (best) method used to drive the highlighting decision. Of course we could use an LLM that takes the whole paper, $T$, and returns the paragraph $P^*$ after some reasoning, but this process would be highly expensive and probably also time-consuming. Instead, what I am trying to do here, is to see if we repurpose an internal mechanism of LLMs, attention, to drive the highlighting decision. [3blue1brown](https://www.3blue1brown.com/lessons/attention/) magnifically explains the nitty gritty details of attention in transformers. Intuitively, you can imagine that the forward pass at token $t_i$ requires information about the previous tokens $t_0, ..., t_{i-1}$ in order to decide which token to sample next. But not all the tokens contribute equally to form the context needed for $t_i$ to decide which token to sample next. Attention is the mechanism that drives the attention of $t_i$ to specific tokens in the set $t_0, ..., t_{i-1}$ (actually the set also includes $t_i$ itself). In particular, each token $t_0, ..., t_{i}$ is assigned a probability such that the sum of the probabilities is equal to 1. 
+
+Here, for dynamikoa, we are not using attention to predict the next token. Instead, we are just interested in fetching the activation values assigned, for a given token, to previous the previous tokens in the paper. We want to figure out if this attention that is useful for the model to predict which token comes next can be also repurposed to guide a reader through a scientific paper, and, in particular, to see if we can reuse the attention to answer the following question: "given this selected passage of the paper, which of the previous paragraph is the most relevant to understand this passage?". Two more things before moving on: 
+
+- The attention mechanism only operates an LLM through pre-fill. No inference or next-token sampling happens whatsover in dynamikoa. Avoiding inference makes the whole process cheaper and faster
+- We are gonna see later how attention probabilities are consumed to assign a score to each candidate paragraph $P_i$, given a selected passage $T$.
+
+## 1. Data collection
+
+The chosen strategy to evaluate (and train, if needed) a scoring method is based on a clever hack. Let's think it from first principle, a good scoring method is one that, given $T$ chooses the most relevant paragraph $P$. But how to establish $P$? Having a human to manually annotate hundreds of papers would be too cumbersome and, even in that case, the choice might be disputable. But if you think deeper you will see that there's indeed some undisputable ground truth that we can use to evaluate (and train) a scoring method. Consider the selected passage “By Lemma 2.2, there are…”, we know for sure that the paragraph that should be highlighted is the one that contains the definiton of Lemma 2.2. We can use this hack to automatically extract as many eval and training label as we want. We proceed as follows:
+
+- Collect arXiv HTML papers and split them into paragraphs.  Each outer `.ltx_para` block and each standalone abstract paragraph becomes one paragraph, numbered from P0. Nested lists and equations stay with the surrounding prose. We preserve equations as TeX, skip figures, data tables, notes, bibliography and empty blocks, then join paragraphs with a blank line.
+- Given a paragraph contain a reference to a Lemma, Theorem, Claim etc.., extract the target paragraph $P*$. The structure of arXiv HTML papers provides us with an easy way to extract these linked references. For example, consider [this arXiv paper](https://arxiv.org/html/2511.22393v1#S1.p7), where paragraph $P_{30}$ contains a reference to Theorem 7.
+
+```
+<div id="S1.p7" class="ltx_para">
+  <p>
+    Theorem <a href="#Thmtheorem7">7</a>
+    is topological in nature, meaning that ...
+  </p>
+</div>
+```
+
+The `href` attribute points to the HTML element (which is paragraph $P_{28}$) containing the statement of Theorem 7.
+
+```
+<div id="Thmtheorem7" class="ltx_theorem">
+  <h6>Theorem 7.</h6>
+  <div id="Thmtheorem7.p1" class="ltx_para">
+    <p>
+      Let f be a C¹ even function, then f has
+      at least n distinct pairs of critical points.
+    </p>
+  </div>
+</div>
+```
+
+Following the hyperlink allows us to automatically identify the target paragraph $P* = P_{28}$. For a selection in P30, we score P0–P29. P28 gets label 1 and the other 29 paragraphs get label 0. A zero means the author did not cite that paragraph here. It may still be relevant. Earlier words in the source paragraph are visible to the model through attention, but the paragraph itself is excluded from scoring. We exclude forward references because causal attention cannot reach later text. 
+
+- Separate training and evaluation papers. mask references variant.
 
 ## Scoring
 
@@ -71,3 +116,4 @@ $$
 
 - **How do we determine the confidence threshold?** When a reader selects one passage at a time, how should we decide whether to show a highlight?
 - Do these results generalize from masked citations to passages that readers naturally select?
+- What's the cost of the process (in terms of $ and time)

@@ -62,6 +62,8 @@ These comparisons are pending on the 400 November cases. The [March benchmark](r
 
 Compare all five at full coverage. For BM25, also compare precision at 30% coverage using the same relative gap rule. Report the numbered-statement baselines separately because they use HTML structure unavailable to the original scorer.
 
+Consider also LLM as a baseline ! 
+
 ## Core concepts for reproducing the experiment
 
 1. **[Masking and labels](#masking-and-labels).** Save the citation’s destination before deleting the reference. Only the linked paragraph gets label 1.
@@ -76,12 +78,6 @@ Compare all five at full coverage. For BM25, also compare precision at 30% cover
 **Case 28.** Paragraph 12 cites Theorem 1.1 in paragraph 8. Of candidates 0–11, both baselines chose 0. Regression chose 8, four paragraphs back.
 
 ## Masking and labels
-
-**Split the paper.** Read the arXiv HTML in document order. Each outer `.ltx_para` block and each standalone abstract paragraph becomes one paragraph, numbered from P0. Nested lists and equations stay with the surrounding prose. We preserve equations as TeX, skip figures, data tables, notes, bibliography and empty blocks, then join paragraphs with a blank line.
-
-**Follow the link.** We keep selections with a single reference to an earlier numbered statement that occupies exactly one paragraph. In [case 321](https://arxiv.org/html/2511.22393v1#S1.p7), the word “Theorem” is plain text in P30 (`S1.p7`). Only the number “7” is linked. Its `href="#Thmtheorem7"` points to the [statement container](https://arxiv.org/html/2511.22393v1#Thmtheorem7), whose only paragraph is `Thmtheorem7.p1`. That gives us P28 as the target before we remove any text.
-
-**Assign labels.** For a selection in P30, we score P0–P29. P28 gets label 1 and the other 29 paragraphs get label 0. A zero means the author did not cite that paragraph here. It may still be relevant. Earlier words in the source paragraph are visible to the model, but the paragraph itself is excluded from scoring. We exclude forward references because causal attention cannot reach later text. The [audit](scripts/inspect_references.py) confirmed that all 2,400 training and test targets precede their selections.
 
 **Delete the reference.** We remove eligible citations throughout the paper in one pass, including adjacent citation wording. For example, “By Lemma 2.2, there are…” becomes “there are…”. We record the selection’s character offsets in the masked paragraph. The model sees the remaining text without HTML IDs, statement headings or a mask token.
 
@@ -111,7 +107,7 @@ The denominator includes token $i$ itself. Future tokens get zero weight. Dynami
 
 ## How Top Five scores a paragraph
 
-Let $T = \{t_1,\ldots,t_m\}$ be the token positions in the reader’s selection and $P_i = \{p_1,\ldots,p_n\}$ the token positions in an earlier candidate paragraph. For one attention head, take the $m \times n$ matrix of weights from every selected token to every candidate token. Each cell $A_{t_a,p_b}$ keeps its original weight from the full visible context.
+Let $T = t_1,\ldots,t_m$ be the token positions in the reader’s selection and $P_i = p_1,\ldots,p_n$ the token positions in an earlier candidate paragraph. For one attention head, take the $m \times n$ matrix of weights from every selected token to every candidate token. Each cell $A_{t_a,p_b}$ keeps its original weight from the full visible context.
 
 In this example, three selected tokens attend to four candidate tokens. The **five largest weights across the entire matrix** are bold.
 
