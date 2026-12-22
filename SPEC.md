@@ -6,9 +6,11 @@ Dynamic attention for scientific paper reading.
 
 ## Chrome Extension
 
-Eventually, Dynamikoa will be provided as a chrome extension to support HTML version of arXiv papers. The user, given a scientific paper, will select a bunch of words, a sentence or a paragraph (the interface should make it impossible to do cross-paragraph highlighting). This "bunch of words" is referred to as the selected passage $T$. 
+In the HTML version of an arXiv paper, the reader can select any continuous passage $T$ within one paragraph, including a single symbol, a formula, or bold or italic text. Double-clicking selects a word, dragging selects a passage, and triple-clicking selects the whole paragraph.
 
-Dynamikoa will highlight the earlier paragraph (in full) that is mostly relevant to understand the selected passage $T$. The procedure to update the highlight when the selection changes or remove it when cleared still has to be defined.
+Paper titles, section and subsection headings, and labels such as **Theorem 2.1 (Central Limit Theorem).**, **Definition 3.2.** and *Proof.* are outside $T$. Readers can still copy them. Triple-clicking the body of a theorem selects the statement without its label.
+
+Dynamikoa highlights the full earlier paragraph most relevant to $T$. If the paragraph starts a theorem, definition, proof or similar statement, the highlight includes its label. In a multi-paragraph statement, only the first paragraph includes the label. Selecting a new passage replaces the highlight. Clearing the selection or pressing Escape removes it.
 
 ## 1. Scoring methods
 

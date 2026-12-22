@@ -1,0 +1,99 @@
+body.dynamikoa-selecting {
+  user-select: none;
+  --dynamikoa-selection: #b6e2d8;
+  --dynamikoa-ink: #123c35;
+}
+
+.dynamikoa-selecting .dynamikoa-origin {
+  user-select: text;
+}
+
+:is(.dynamikoa-origin, .dynamikoa-origin *)::selection {
+  background-color: var(--dynamikoa-selection, #116456);
+  color: var(--dynamikoa-ink, white);
+}
+
+/* The inline heading belongs to the result, never to the selection. */
+.dynamikoa-context,
+.ltx_runin:has(+ .dynamikoa-context) {
+  --dynamikoa-highlight: #fff1b3;
+  background-color: var(--dynamikoa-highlight);
+
+  [data-theme="dark"] & {
+    --dynamikoa-highlight: #564922;
+  }
+}
+
+/* An inline paragraph's background doesn't cover its block children. */
+.ltx_runin + .dynamikoa-context > * {
+  background-color: inherit;
+}
+
+.dynamikoa-context:not(.ltx_runin + *) {
+  box-shadow: 0 0 0 6px var(--dynamikoa-highlight);
+}
+
+#dynamikoa-loading {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #b6e2d8;
+  border-top-color: #116456;
+  border-right-color: #116456;
+  border-radius: 50%;
+}
+
+@media (max-width: 860px) {
+  #dynamikoa-loading {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #dynamikoa-loading {
+    animation: dynamikoa-spin 700ms linear infinite;
+  }
+}
+
+@keyframes dynamikoa-spin {
+  to { transform: rotate(1turn); }
+}
+
+#dynamikoa-jump {
+  position: fixed;
+  z-index: 10;
+  right: 20px;
+  bottom: 20px;
+  padding: 9px 15px;
+  border: 1px solid rgb(0 0 0 / 12%);
+  border-radius: 20px;
+  background: #116456;
+  color: white;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  font: 500 14px/20px system-ui, sans-serif;
+  white-space: pre;
+  user-select: none;
+  cursor: pointer;
+}
+
+#dynamikoa-jump[data-target="earlier"] {
+  background: #ffe88b;
+  color: #1e2525;
+}
+
+@media (max-width: 1199px) {
+  #dynamikoa-jump.dynamikoa-top {
+    top: 16px;
+    bottom: auto;
+  }
+}
+
+#dynamikoa-jump:focus-visible {
+  outline: 2px solid #116456;
+  outline-offset: 3px;
+}
