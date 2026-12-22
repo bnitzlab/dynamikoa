@@ -1,119 +1,182 @@
-# Dynamikoa
+# Specs
 
-**Can a language model’s attention guide a reader through a scientific paper?** For BNITZ, a dynamic highlight means *this matters for the passage you selected*. This is different from the static nature of current highlighting that you indicate "this matters in general". Dynamic/relative highlighting vs static/absolute highlighting. 
+Dynamic attention for scientific paper reading.
+
+**Can a language model’s attention guide a reader through a scientific paper?** Dynamic highlight means *this matters for the passage you selected*. This is different from the static nature of current highlighting that you indicate "this matters in general". Dynamic/relative highlighting vs static/absolute highlighting. That's the thing.
 
 ## Chrome Extension
 
-Eventually, it will be provided as a chrome extension to support HTML version of arXiv papers. The user, given a scientific paper, will select a bunch of words, a sentence or a paragraph (block cross-paragraph highlighting). This is referred to as the selected tokens $T$. 
+Eventually, Dynamikoa will be provided as a chrome extension to support HTML version of arXiv papers. The user, given a scientific paper, will select a bunch of words, a sentence or a paragraph (the interface should make it impossible to do cross-paragraph highlighting). This "bunch of words" is referred to as the selected passage $T$. 
 
 Dynamikoa will highlight the earlier paragraph (in full) that is mostly relevant to understand the selected passage $T$. The procedure to update the highlight when the selection changes or remove it when cleared still has to be defined.
 
-## Infra
+## 1. Scoring methods
 
-The infra section refers to the choice of the (best) method used to drive the highlighting decision. Of course we could use an LLM that takes the whole paper, $T$, and returns the paragraph $P^*$ after some reasoning, but this process would be highly expensive and probably also time-consuming. Instead, what I am trying to do here, is to see if we repurpose an internal mechanism of LLMs, attention, to drive the highlighting decision. [3blue1brown](https://www.3blue1brown.com/lessons/attention/) magnifically explains the nitty gritty details of attention in transformers. Intuitively, you can imagine that the forward pass at token $t_i$ requires information about the previous tokens $t_0, ..., t_{i-1}$ in order to decide which token to sample next. But not all the tokens contribute equally to form the context needed for $t_i$ to decide which token to sample next. Attention is the mechanism that drives the attention of $t_i$ to specific tokens in the set $t_0, ..., t_{i-1}$ (actually the set also includes $t_i$ itself). In particular, each token $t_0, ..., t_{i}$ is assigned a probability such that the sum of the probabilities is equal to 1. 
+What's the (best) method to guide the highlighting decision. Of course we could use an LLM that takes the whole paper, $T$, and, after some reasoning, returns a suggested paragraph to highligh. But this process would be highly expensive and, probably, also very time-consuming. 
 
-Here, for dynamikoa, we are not using attention to predict the next token. Instead, we are just interested in fetching the activation values assigned, for a given token, to previous the previous tokens in the paper. We want to figure out if this attention that is useful for the model to predict which token comes next can be also repurposed to guide a reader through a scientific paper, and, in particular, to see if we can reuse the attention to answer the following question: "given this selected passage of the paper, which of the previous paragraph is the most relevant to understand this passage?". Two more things before moving on: 
+Instead, what I am trying to do here, is to see if we repurpose an internal mechanism of LLMs, attention, to drive the highlighting decision. [3blue1brown](https://www.3blue1brown.com/lessons/attention/) magnifically explains the nitty gritty details of attention in transformers. Intuitively, you can imagine that the forward pass at token $t_i$ requires information about the previous tokens $t_0, ..., t_{i-1}$ in order to decide which token to sample next. But not all the tokens contribute equally to form the context needed for $t_i$ to inform their decision on which token to sample next. Attention is the mechanism that drives the attention of $t_i$ to specific tokens in the set $t_0, ..., t_{i-1}$ (actually the set also includes $t_i$ itself). In particular, each token $t_0, ..., t_{i}$ is assigned a weight (such that the sum of the weights is equal to 1) that indicates how much attention the token $t_i$ is paying to that token.
 
-- The attention mechanism only operates an LLM through pre-fill. No inference or next-token sampling happens whatsover in dynamikoa. Avoiding inference makes the whole process cheaper and faster
-- We are gonna see later how attention probabilities are consumed to assign a score to each candidate paragraph $P_i$, given a selected passage $T$.
+Dynamikoa uses the attention weights that each token $t_i$ assigns to tokens $t_0, \ldots, t_i$ to answer a question. Given a selected passage, which earlier paragraph is most relevant to understanding it?
 
-## 1. Data collection
+Dynamikoa performs inference in a single forward pass (prefill), without generating any new tokens. How are the attention weights computed, and how do we use them to score each candidate paragraph $P_r$ for a selected passage $T$?
 
-The chosen strategy to evaluate (and train, if needed) a scoring method is based on a clever hack. Let's think it from first principle, a good scoring method is one that, given $T$ chooses the most relevant paragraph $P$. But how to establish $P$? Having a human to manually annotate hundreds of papers would be too cumbersome and, even in that case, the choice might be disputable. But if you think deeper you will see that there's indeed some undisputable ground truth that we can use to evaluate (and train) a scoring method. Consider the selected passage “By Lemma 2.2, there are…”, we know for sure that the paragraph that should be highlighted is the one that contains the definiton of Lemma 2.2. We can use this hack to automatically extract as many eval and training label as we want. We proceed as follows:
+### 1.1 Attention
 
-- Collect arXiv HTML papers and split them into paragraphs.  Each outer `.ltx_para` block and each standalone abstract paragraph becomes one paragraph, numbered from P0. Nested lists and equations stay with the surrounding prose. We preserve equations as TeX, skip figures, data tables, notes, bibliography and empty blocks, then join paragraphs with a blank line.
-- Given a paragraph contain a reference to a Lemma, Theorem, Claim etc.., extract the target paragraph $P*$. The structure of arXiv HTML papers provides us with an easy way to extract these linked references. For example, consider [this arXiv paper](https://arxiv.org/html/2511.22393v1#S1.p7), where paragraph $P_{30}$ contains a reference to Theorem 7.
+We use each model’s native full-attention weights. In layer $\ell$, each head compares the **query** $q_i$ of token $t_i$ with the **key** $k_j$ of each visible token $t_j$. For example, with standard scaling and vectors of dimension $d$, the weights are
 
-```
-<div id="S1.p7" class="ltx_para">
-  <p>
-    Theorem <a href="#Thmtheorem7">7</a>
-    is topological in nature, meaning that ...
-  </p>
+$$
+A_{ij} =  
+\frac{\exp(q_i \cdot k_j / \sqrt{d})}  
+{\sum_{t=0}^{i} \exp(q_i \cdot k_t / \sqrt{d})},  
+\qquad 0 \le j \le i
+$$
+
+For a given layer and attention head, $A_{ij}$ is the weight assigned by token $t_i$ to token $t_j$. Future tokens get zero weight. 
+
+### 1.2 Attention-based methods
+
+Let $T$ be the set of tokens in the selected passage and $P_r$ be the candidate passage. For each token $t_i \in T$ and $t_j \in P_r$, write $A^{(h)}_{ij}$ for the weight that token $t_i$ assigns to token $t_j$, where $h$ identifies both the layer and the head. Each method scores every earlier paragraph and picks the one with the highest score. 
+
+#### 1.2.1 Top Five
+
+Pick one head and layer $h$. Take the five largest attention weights from $T$ to $P_r$ and average them to compute the paragraph score.
+
+$$
+S_{\mathrm{top5}}^{(h)}(T,P_r) = \frac{w_1 + w_2 + w_3 + w_4 + w_5}{5}
+$$
+
+If there are fewer than five weights, average them all.
+
+#### 1.2.2 Token Coverage
+
+What if all five weights in Top Five come from a single token? Token Coverage gives every selected token an equal say, rewarding paragraphs that many tokens in $T$ attend to.
+
+**1. Score each token.** Pick one head $h$. For each token $t_i \in T$, let $M(t_i,P_r)$ be its largest attention weight to any token in $P_r$. Divide this by the largest weight the same token assigns to any token across all earlier paragraphs.
+
+$$
+C(t_i,P_r) = \frac{M(t_i,P_r)}{\max_{r'} M(t_i,P_{r'})}
+$$
+
+**2. Score the paragraph.** Average the token scores over the selected passage $T$.
+
+$$
+S_{\mathrm{coverage}}(T,P_r) = \frac{1}{|T|}\sum_{t_i \in T} C(t_i,P_r)
+$$
+
+#### 1.2.3 Logistic Regression
+
+The first two methods each use a single head. What if we let every head score the paragraph and learn how much each head should count?
+
+What score should we use? We consider three variants, each using all heads.
+
+1. Top Five only
+2. Token Coverage only
+3. Both, with a separate weight for each score per head
+
+$$
+S_{\mathrm{logistic}}(T,P_r) = \operatorname{sigmoid}\left(b + \sum_f \beta_f x_f\right)
+$$
+
+Each feature $x_f$ is one head’s standardized score (given the chosen variant). We learn its weight $\beta_f$ and the intercept $b$.
+
+We’ll cover the training details in the next paragraph, starting with how we obtain the labels.
+
+## 2. Data strategy
+
+Given a selected passage $T$, how do we know which earlier paragraph $P*$ to highlight? We can use the author’s own cross-references to collect training and evaluation examples at scale. If a sentence begins “By Lemma 2.2, …”, the hyperlink tells us exactly which paragraph the author cited. We can then hide the citation and ask the scorer to recover that paragraph. Whether a reader would find it the most helpful paragraph is a separate question.
+
+### 2.1 Extracting the target paragraph
+
+We split each arXiv HTML paper into paragraphs starting at $P_0$. Each outer `.ltx_para` block and each standalone abstract paragraph becomes one paragraph. We keep nested lists and equations with the surrounding prose, preserve equations as TeX, skip figures, data tables, notes, bibliography and empty blocks, then join paragraphs with a blank line.
+
+We look for sentences with a single link to an earlier numbered statement that occupies one paragraph. For example, in *[Robustness for expander graphs](https://arxiv.org/html/2511.00404v1#S5.p6)*, paragraph $P_{62}$ cites [Lemma 2.2](https://arxiv.org/html/2511.00404v1#S2.Thmtheorem2). The relevant HTML is shown here in simplified form.
+
+```html
+<div id="S5.p6" class="ltx_para">
+  <p>… By Lemma <a href="#S2.Thmtheorem2">2.2</a>, there are at most …</p>
 </div>
 ```
 
-The `href` attribute points to the HTML element (which is paragraph $P_{28}$) containing the statement of Theorem 7.
+The `href` points to the element containing the lemma’s statement.
 
-```
-<div id="Thmtheorem7" class="ltx_theorem">
-  <h6>Theorem 7.</h6>
-  <div id="Thmtheorem7.p1" class="ltx_para">
-    <p>
-      Let f be a C¹ even function, then f has
-      at least n distinct pairs of critical points.
-    </p>
+```html
+<div id="S2.Thmtheorem2" class="ltx_theorem ltx_theorem_lemma">
+  <h6>Lemma 2.2 ([4], Expander mixing lemma).</h6>
+  <div id="S2.Thmtheorem2.p1" class="ltx_para">
+    <p>Let G be an (n,d,λ)-graph. Then, for any two subsets …</p>
   </div>
 </div>
 ```
 
-Following the hyperlink allows us to automatically identify the target paragraph $P* = P_{28}$. For a selection in P30, we score P0–P29. P28 gets label 1 and the other 29 paragraphs get label 0. A zero means the author did not cite that paragraph here. It may still be relevant. Earlier words in the source paragraph are visible to the model through attention, but the paragraph itself is excluded from scoring. We exclude forward references because causal attention cannot reach later text. 
+We record $P* = P_{28}$ before masking. The scorer considers $P_0$ through $P_{61}$, excluding the paragraph containing $T$. We exclude forward references because causal attention cannot reach later text.
 
-- Separate training and evaluation papers. mask references variant.
+### 2.2 Masking
 
-## Scoring
+For each example, we remove the citation phrase only from the selected sentence. All other references stay intact. We keep the example only if the sentence remains complete and grammatical after adjusting capitalization and spacing.
 
-Use arXiv HTML paragraphs and keep equations with their prose. Score every earlier paragraph using **384 attention features**, one per head of frozen Qwen3.8-27B.
+| | Passage |
+|---|---|
+| Original | **By Lemma 2.2,** there are at most $d^3$ choices for the common hyperedge $v_1u_1v_2$ (i.e., corresponding to a triangle in $G$) in these 5 linear 3-cycles. |
+| Masked selection $T$ | There are at most $d^3$ choices for the common hyperedge $v_1u_1v_2$ (i.e., corresponding to a triangle in $G$) in these 5 linear 3-cycles. |
 
-### What changed from the previous spec
+We keep this example because the mathematical claim stands on its own. We discard sentences where deletion removes the subject or leaves a dangling preposition. 
 
-| | Previous | Current |
-|---|---|---|
-| Inputs per candidate | 386 | **384** |
-| Top Five attention scores | All 384 heads | All 384 heads |
-| Extra L40.H7 token coverage | Included | Removed |
-| Explicit distance `log₂(1 + paragraphs back)` | Included | Removed |
-| Correct at 30% coverage | 103/120 (85.8%) | **106/120 (88.3%)** |
+### 2.3 Data split
 
-L40.H7 still contributes one Top Five score like every other head. Token coverage remains a separate baseline. Distance is used to report performance on long-range references. Neither extra feature showed a clear benefit in the [comparison](Dynamikoa.md#what-changed-from-the-previous-spec).
+We use arXiv papers first submitted from January 2024 through November 2026. We keep one copy per arXiv ID, using version 1 and its primary category (`math.CO`, `math.PR`, `math.AP`, `cs.DS`, `cs.LG`).
 
-### Current scorer
+Using seed 42, we randomly split papers within each category and sample up to 10 masked references per paper, for a total of 8,000.
 
-1. Compute the mean of the five strongest token pairs for each head and candidate, using all pairs if fewer than five exist.
-2. Standardize each head’s score using its training mean and standard deviation. Fit L2 logistic regression with one coefficient per head and an intercept.
-3. Pick the candidate with the highest sigmoid score. The [benchmark](Dynamikoa.md#precision-at-equal-coverage) also evaluates how often to show that pick.
+- **Training** — 6,000 references (1,200 per category) to fit the three logistic regression variants.
+- **Test** — 2,000 references (400 per category) to compare all five methods. We test every head for Top Five and Token Coverage and report the best head for each.
 
-### Two meanings of coverage
+### 2.4 Training the logistic regression
 
-- **Token coverage** scores a candidate paragraph using attention from every selected token. It is a standalone baseline.
-- **Highlight coverage** measures the share of selections that receive a highlight. Every method first picks a paragraph for each selection. At 30% coverage, each method shows its own 120 most confident picks out of 400. The other 280 receive no highlight. The benchmark uses this setting to compare methods. The reader has no fixed quota.
+We pair each masked passage $T$ with every earlier paragraph $P_r$. In the example above, this gives us 62 training pairs. The pair with $P_{28}$ gets label 1 because the author cited it. The other 61 get label 0.
 
-### Top Five baseline
+Before fitting the regression, we standardize each feature using its mean and standard deviation across all training pairs. At test time, we reuse the mean and standard deviation for standardization.
 
-For each earlier paragraph, take one head’s attention or a layer’s mean across heads. Average the [five strongest token pairs](Dynamikoa.md#how-top-five-scores-a-paragraph), or all pairs if fewer.
+For each variant, we fit a separate logistic regression with L2 regularization ($C = 0.01$). Only the weights $\beta_f$ and intercept $b$ are learned. The language model stays frozen.
 
-### Token coverage baseline
+## 3. Models
 
-**1. Find each token’s strongest connection.** For each token $t$ in the reader’s selection $T$, take its highest Qwen L40.H7 attention weight to any token $p$ in candidate paragraph $P_i$. The row maxima in the [example matrix](Dynamikoa.md#how-top-five-scores-a-paragraph) are 0.12, 0.09 and 0.06.
+Every model receives the same text from the start of the paper through the end of $T$. We keep an example only if the full text fits within 12,288 tokens and $T$ within 96 tokens for every model. We never truncate.
 
-$$
-M(t,P_i) = \max_{p \in P_i} A_{t,p}
-$$
+We record the character spans of $T$ and each paragraph after masking. For each model, we use its tokenizer’s offsets to select the tokens that overlap each span, excluding special tokens.
 
-**2. Normalize across paragraphs.** Divide each token’s peak in $P_i$ by that same token’s best peak across all earlier paragraphs. If those peaks are 0.12, 0.18 and 0.15, the normalized scores are 1, 0.5 and 0.4.
+We test all five scoring methods (top-five, token coverage, regression with top-five, regression with token coverage and regression mixed) on each model using only full-attention heads.
 
-$$
-C(t,P_i) = \frac{M(t,P_i)}{\max_j M(t,P_j)}
-$$
+| Family | Small | Medium | Large |
+|---|---|---|---|
+| Qwen | [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) | [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) |
+| Gemma 4 | [E2B](https://huggingface.co/google/gemma-4-E2B) | [12B](https://huggingface.co/google/gemma-4-12B) | [31B](https://huggingface.co/google/gemma-4-31B) |
+| Ministral 3 | [3B](https://huggingface.co/mistralai/Ministral-3-3B-Base-2512) | [8B](https://huggingface.co/mistralai/Ministral-3-8B-Base-2512) | [14B](https://huggingface.co/mistralai/Ministral-3-14B-Base-2512) |
 
-**3. Average across selected tokens.** Every selected token contributes equally. In this example, the paragraph score is $(1 + 0.5 + 0.4)/3 \approx 0.633$.
+## 4. Eval
 
-$$
-S_{\mathrm{coverage}}(T,P_i) = \frac{1}{|T|}\sum_{t \in T} C(t,P_i)
-$$
+### 4.1 Baselines without attention
 
-## Masked cross-reference recovery
+How often can we recover the cited paragraph without reading the model’s attention weights? We compare six baselines on all 2,000 test selections.
 
-[Remove a sentence’s reference](Dynamikoa.md#masking-and-labels) to one earlier statement and recover its paragraph. The primary metric is exact-match precision among the 30% most confident selections. Each selection counts equally. Report recovery for targets 21 or more paragraphs back separately.
+| Baseline | How it picks a paragraph |
+|---|---|
+| Uniform random | Pick uniformly from all earlier paragraphs. |
+| Previous paragraph | Pick the paragraph immediately before the one containing $T$. |
+| Random numbered statement | Pick uniformly from earlier numbered statements that occupy a single paragraph. |
+| Nearest numbered statement | Pick the most recent such statement. |
+| BM25 | Pick the earlier paragraph whose words and symbols best match the masked passage $T$. |
+| LLM | Give Qwen3.8-27B the masked text up to the end of $T$, with earlier paragraphs numbered. Ask it to return only the number of the paragraph the author most likely cited. |
 
-[March](results/report.html) · Select heads across eight models on 129 cases in 21 papers. This earlier benchmark also reported distance-weighted accuracy.
+### 4.2 Evaluation metrics
 
-[April](results/fresh/report.html) · Freeze Qwen3.8 L40.H7 and Gemma 4 L36.H5. Compare scoring rules on 264 cases in 44 new papers. Measure precision among highlights shown and coverage across all selections.
+**Accuracy** is the percentage of the 2,000 test selections for which the method picks the cited paragraph. Each method makes one prediction per selection.
 
-[November](results/logistic/ablation.csv) · Fit the 384-head scorer on 2,000 references from 372 papers. Compare it with the previous scorer and the two L40.H7 baselines on 400 references from 82 separate papers.
+**Accuracy by distance** groups selections by how far back the cited paragraph is. We report accuracy separately for 1, 2–5, 6–20 and 21+ paragraphs back.
 
 ## Open questions
 
-- **How do we determine the confidence threshold?** When a reader selects one passage at a time, how should we decide whether to show a highlight?
-- Do these results generalize from masked citations to passages that readers naturally select?
+- Do these results generalize from masked citations to passages that readers naturally select? Is there a risk that the training overfitted for that type of paper cross references?
 - What's the cost of the process (in terms of $ and time)
+- When should we show a highlight? 
+  - Use only the model and scoring method with the highest overall accuracy in the first evaluation. Set a minimum accuracy (e.g. 80%) for displayed highlights. Compare confidence scores and thresholds to maximize coverage (the share of selections receiving a highlight) while meeting that minimum accuracy.
+  - One candidate is the **relative confidence gap** $c = (S_1 - S_2)/S_1$, where $S_1$ and $S_2$ are the highest and second-highest paragraph scores. Show a highlight when $c$ meets or exceeds the threshold.

@@ -1,7 +1,0 @@
-.venv/
-.model/
-.arxiv/
-__pycache__/
-.DS_Store
-review/*.json
-results/logistic/inspector.html
