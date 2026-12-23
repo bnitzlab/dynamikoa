@@ -63,3 +63,43 @@ Each input fits within 12,288 tokens and each masked selection within 96 tokens 
 ## Sampling
 
 Papers were assigned to splits by arXiv ID and primary category using seed 42. The initial batch used November 2025 listings and prioritized theory-related titles in `cs.LG`. Later batches shuffled monthly listings without title filters.
+
+## Extracted attention scores
+
+For each masked reference, we run each frozen model once. Each full-attention head scores every candidate paragraph. The [extractor](../scripts/extract.py) uses bfloat16 for the model and recomputes the selected tokens' causal attention in float32. It saves two [scores](../SPEC.md#12-attention-based-methods) per head and paragraph.
+
+- **Top Five** averages the five strongest attention weights from the selected tokens to the paragraph, or all weights if there are fewer than five.
+- **Token Coverage** takes each selected token's strongest attention to the paragraph, divides it by that token's strongest attention to any earlier paragraph, then averages across selected tokens.
+
+These scores support both single-head methods and all three logistic regressions. The raw token-to-token weights are discarded. Standardization and fitting happen later, using only training data.
+
+### Files and indexing
+
+The [Hugging Face dataset](https://huggingface.co/datasets/demivoleegaston/dynamikoa-attention-4ff0fee/tree/main/scores) stores `scores/<model>/<split>/<start>.npz`. Each file holds 100 references in JSONL order, counting examples within each paper. For example, `train/0100.npz` holds training references 100–199. A complete run has 60 train and 20 test files per model, or 720 files in total.
+
+Each file contains two float32 matrices, `top5` and `coverage`. Rows are candidate paragraphs grouped by reference. Columns are heads, identified by `layer` (one-based) and `head` (zero-based). For reference `i`, slice both matrices from `offsets[i]` up to `offsets[i + 1]`. Row `r` within that slice corresponds to paragraph `r` in the paper.
+
+The example below requires access to the private dataset. Sign in with `hf auth login` before downloading.
+
+```python
+import numpy as np
+from huggingface_hub import hf_hub_download
+
+path = hf_hub_download(
+    "demivoleegaston/dynamikoa-attention-4ff0fee",
+    "scores/Qwen3.8-27B/train/0000.npz",
+    repo_type="dataset",
+)
+with np.load(path, allow_pickle=False) as batch:
+    i = 0
+    start, stop = batch["offsets"][i:i + 2]
+    top5 = batch["top5"][start:stop]
+    coverage = batch["coverage"][start:stop]
+    target = batch["target"][i]
+    print(batch["arxiv_id"][i], batch["example"][i], target)
+    print(top5.shape)  # (number of earlier paragraphs, 384 full-attention heads)
+```
+
+- `arxiv_id` and `example` locate the paper and zero-based entry in its `examples` array. `source` and `target` use the paragraph IDs from that record.
+- `selection_span[i]` and `paragraph_spans[start + i:stop + i + 1]` give character spans in the reconstructed masked input. The paragraph spans include the source paragraph, ending at the selection. `tokens` and `selection_tokens` give the input and selection lengths.
+- `model`, `revision`, `split`, `start` and `input_sha256` identify the checkpoint, first reference in the file and uncompressed input split.
