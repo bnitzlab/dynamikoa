@@ -4,6 +4,11 @@ Dynamic attention for scientific paper reading.
 
 **Can a language model’s attention guide a reader through a scientific paper?** Dynamic highlight means *this matters for the passage you selected*. This is different from the static nature of current highlighting that you indicate "this matters in general". Dynamic/relative highlighting vs static/absolute highlighting. That's the thing.
 
+**Can we borrow the attention of a language model to guide the attention of a human?**
+
+This is also affine since it's using a tech (existing notation) to a different purpose (reusage is cool)  
+First I need to explain what is attention and why this is the most important thing to the blossom of AI.
+
 ## Chrome Extension
 
 In the HTML version of an arXiv paper, the reader can select any continuous passage $T$ within one paragraph, including a single symbol, a formula, or bold or italic text. Double-clicking selects a word, dragging selects a passage, and triple-clicking selects the whole paragraph.
@@ -85,7 +90,7 @@ We’ll cover the training details in the next paragraph, starting with how we o
 
 ## 2. Data strategy
 
-Given a selected passage $T$, how do we know which earlier paragraph $P*$ to highlight? We can use the author’s own cross-references to collect training and evaluation examples at scale. If a sentence begins “By Lemma 2.2, …”, the hyperlink tells us exactly which paragraph the author cited. We can then hide the citation and ask the scorer to recover that paragraph. Whether a reader would find it the most helpful paragraph is a separate question.
+Given a selected passage $T$, how do we know which is the right earlier paragraph $P*$ to highlight? We can use the author’s own cross-references to collect training and evaluation examples at scale. If a sentence begins “By Lemma 2.2, …”, the hyperlink tells us exactly which paragraph the author cited. We can then hide the citation and evaluate whether the result for a given scorer method matches that paragraph. Whether a reader would find it the most helpful paragraph is a separate question.
 
 ### 2.1 Extracting the target paragraph
 
@@ -171,7 +176,7 @@ How often can we recover the cited paragraph without reading the model’s atten
 
 ### 4.2 Evaluation metrics
 
-**Accuracy** is the percentage of the 2,000 test selections for which the method picks the cited paragraph. Each method makes one prediction per selection.
+**Accuracy** is the percentage of the 2,000 test selections for which the given method picks the cited paragraph. Each method makes one prediction per selection.
 
 **Accuracy by distance** groups selections by how far back the cited paragraph is. We report accuracy separately for 1, 2–5, 6–20 and 21+ paragraphs back.
 
@@ -182,3 +187,7 @@ How often can we recover the cited paragraph without reading the model’s atten
 - When should we show a highlight? 
   - Use only the model and scoring method with the highest overall accuracy in the first evaluation. Set a minimum accuracy (e.g. 80%) for displayed highlights. Compare confidence scores and thresholds to maximize coverage (the share of selections receiving a highlight) while meeting that minimum accuracy.
   - One candidate is the **relative confidence gap** $c = (S_1 - S_2)/S_1$, where $S_1$ and $S_2$ are the highest and second-highest paragraph scores. Show a highlight when $c$ meets or exceeds the threshold.
+
+## Acknowledgement
+
+I borrowed the idea from Dario Cline’s [Attention-View]([https://github.com/IIDCII/Attention-View](https://github.com/IIDCII/Attention-View)), which he built at the [SoTA × ARIA hackathon]([https://sotaletters.substack.com/p/trust-everything-everywhere-hackathon](https://sotaletters.substack.com/p/trust-everything-everywhere-hackathon)) in London in March 2026.
