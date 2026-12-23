@@ -103,3 +103,17 @@ with np.load(path, allow_pickle=False) as batch:
 - `arxiv_id` and `example` locate the paper and zero-based entry in its `examples` array. `source` and `target` use the paragraph IDs from that record.
 - `selection_span[i]` and `paragraph_spans[start + i:stop + i + 1]` give character spans in the reconstructed masked input. The paragraph spans include the source paragraph, ending at the selection. `tokens` and `selection_tokens` give the input and selection lengths.
 - `model`, `revision`, `split`, `start` and `input_sha256` identify the checkpoint, first reference in the file and uncompressed input split.
+
+## Learned weights
+
+[`scripts/train.py`](../scripts/train.py) saves the three logistic regressions for each model in [`results/weights/<model>.npz`](../results/weights/). Each fit uses all 286,936 training pairs, with the cited paragraph labeled 1 and every other candidate labeled 0. The penalty is L2 with `C=0.01`.
+
+Each file stores `top5`, `coverage` and `mixed` coefficient vectors and their corresponding `*_intercept` scalars. Each row in `heads` gives a layer and head number. The `mixed` vector and the training `mean` and `scale` arrays list all Top Five columns first, then all Token Coverage columns, in the same head order. Standardize each feature with `(x - mean) / scale` before applying its coefficient.
+
+To reproduce from the repository root with NumPy and scikit-learn 1.7.2 installed, run
+
+```sh
+snapshot=$(hf download --quiet demivoleegaston/dynamikoa-attention-4ff0fee --repo-type dataset \
+  --revision 88dab38383bc4c20b54d55943defc8a8129c00c8 --include 'scores/*/train/*.npz')
+python3 scripts/train.py "$snapshot"/scores/*
+```
