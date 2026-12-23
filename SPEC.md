@@ -19,7 +19,7 @@ Dynamikoa highlights the full earlier paragraph most relevant to $T$. If the par
 
 ## 1. Scoring methods
 
-What's the (best) method to guide the highlighting decision. Of course we could use an LLM that takes the whole paper, $T$, and, after some reasoning, returns a suggested paragraph to highligh. But this process would be highly expensive and, probably, also very time-consuming. 
+Which earlier paragraph should we highlight? One approach is to ask a language model to read the paper through the end of $T$ and return a paragraph ID. We test this directly in [the LLM baseline](#llm-baseline).
 
 Instead, what I am trying to do here, is to see if we repurpose an internal mechanism of LLMs, attention, to drive the highlighting decision. [3blue1brown](https://www.3blue1brown.com/lessons/attention/) magnifically explains the nitty gritty details of attention in transformers. Intuitively, you can imagine that the forward pass at token $t_i$ requires information about the previous tokens $t_0, ..., t_{i-1}$ in order to decide which token to sample next. But not all the tokens contribute equally to form the context needed for $t_i$ to inform their decision on which token to sample next. Attention is the mechanism that drives the attention of $t_i$ to specific tokens in the set $t_0, ..., t_{i-1}$ (actually the set also includes $t_i$ itself). In particular, each token $t_0, ..., t_{i}$ is assigned a weight (such that the sum of the weights is equal to 1) that indicates how much attention the token $t_i$ is paying to that token.
 
@@ -147,7 +147,7 @@ For each variant, we fit a separate logistic regression with L2 regularization (
 
 ## 3. Models
 
-Every model receives the same text from the start of the paper through the end of $T$. We keep an example only if the full text fits within 12,288 tokens and $T$ within 96 tokens for every model. We never truncate.
+The nine models used for attention scoring receive the same text from the start of the paper through the end of $T$. We keep an example only if the full text fits within 12,288 tokens and $T$ within 96 tokens for each of these models. We never truncate.
 
 We record the character spans of $T$ and each paragraph after masking. For each model, we use its tokenizer’s offsets to select the tokens that overlap each span, excluding special tokens.
 
@@ -172,7 +172,26 @@ How often can we recover the cited paragraph without reading the model’s atten
 | Random numbered statement | Pick uniformly from earlier numbered statements that occupy a single paragraph. |
 | Nearest numbered statement | Pick the most recent such statement. |
 | BM25 | Pick the earlier paragraph whose words and symbols best match the masked passage $T$. |
-| LLM | Give Qwen3.8-27B the masked text up to the end of $T$, with earlier paragraphs numbered. Ask it to return only the number of the paragraph the author most likely cited. |
+| LLM | Ask Claude Haiku 5.5 which earlier paragraph would most help the reader understand $T$. |
+
+#### LLM baseline
+
+We send one independent request per selection to Claude Haiku 5.5 (`anthropic/claude-haiku-5.5`) through OpenRouter, with Anthropic as the provider and thinking disabled. The system prompt gives no hint that a citation was removed.
+
+```text
+You are assisting a reader in understanding a scientific paper.
+
+The reader has highlighted a passage marked by <selection> tags.
+
+Which earlier paragraph would be most helpful for the reader
+to revisit in order to understand the highlighted passage?
+
+Return only the paragraph ID as JSON.
+```
+
+The user message numbers every earlier paragraph from zero in reading order. It then includes the unnumbered source paragraph through the end of $T$, wraps the masked passage in `<selection>…</selection>`, and repeats the final instruction. We omit the dataset's `is_numbered_statement` flags and give no examples.
+
+The [evaluation script](scripts/evaluate_llm.py) constrains the response to a JSON object such as `{"id":"8"}`. The only allowed IDs are those of earlier paragraphs. We allow up to 32 output tokens and compare the returned ID with the author's original citation. Invalid answers count as misses.
 
 ### 4.2 Evaluation metrics
 

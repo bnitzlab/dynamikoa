@@ -1,0 +1,6 @@
+model,distance,correct,invalid,total,accuracy_pct
+anthropic/claude-haiku-5.5,overall,775,0,2000,38.75
+anthropic/claude-haiku-5.5,1,45,0,134,33.58
+anthropic/claude-haiku-5.5,2-5,283,0,623,45.43
+anthropic/claude-haiku-5.5,6-20,304,0,807,37.67
+anthropic/claude-haiku-5.5,21+,143,0,436,32.80

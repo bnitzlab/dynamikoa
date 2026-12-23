@@ -6,17 +6,20 @@ The [test set](../data/README.md) contains 2,000 references from 862 papers held
 
 ## Baselines
 
-The nearest numbered statement recovered **498 of 2,000 citations (24.90%)**, 18 more than BM25. Ministral 3 14B’s mixed regression beat this baseline by 46.65 percentage points.
+**Claude Haiku 5.5 recovered 775 of 2,000 citations (38.75%)**, the best baseline result. Ministral 3 14B’s mixed regression recovered 656 more citations, a gap of 32.80 percentage points.
 
 | Baseline | Correct | Accuracy |
 |---|---:|---:|
 | Uniform random | 51 | 2.55% |
 | Previous paragraph | 134 | 6.70% |
 | Random numbered statement | 359 | 17.95% |
-| Nearest numbered statement | **498** | **24.90%** |
+| Nearest numbered statement | 498 | 24.90% |
 | BM25 | 480 | 24.00% |
+| Claude Haiku 5.5 | **775** | **38.75%** |
 
-The numbered baselines consider only earlier statements that occupy a single paragraph. BM25 ranks all earlier paragraphs against the masked sentence. The LLM baseline is pending.
+The numbered baselines consider only earlier statements that occupy a single paragraph. BM25 ranks all earlier paragraphs against the masked sentence.
+
+The [LLM prompt](../SPEC.md#llm-baseline) asked which paragraph would help a reader understand the selection. Haiku received no examples or hints about the removed citation. With thinking disabled and a JSON schema restricting the answer to earlier paragraph IDs, all 2,000 responses were valid. Since the model and training setup both differ, the comparison with Ministral cannot isolate the effect of using attention.
 
 ## Accuracy by model and method
 
@@ -36,12 +39,13 @@ The first two columns of scores use one attention head each. The three logistic 
 
 **Head selection matters.** Following the [specification](../SPEC.md#23-data-split), we tested every head and reported the best one separately for each score on these same 2,000 examples. This makes the single-head estimates optimistic. Gemma 4 31B led both columns with layer 36, head 5.
 
-## Mixed regression by citation distance
+## Accuracy by citation distance
 
-Distance is the source paragraph number minus the cited paragraph number. Each column shows accuracy within that group.
+Distance is the source paragraph number minus the cited paragraph number. The first row shows the LLM baseline. The remaining rows show mixed regression accuracy for each attention model.
 
 | Model | 1 (134 cases) | 2–5 (623) | 6–20 (807) | 21+ (436) |
 |---|---:|---:|---:|---:|
+| Claude Haiku 5.5 (baseline) | 33.58% | 45.43% | 37.67% | 32.80% |
 | Qwen3.5 0.8B | 52.24% | 49.76% | 37.55% | 31.19% |
 | Qwen3.5 4B | 64.93% | 64.04% | 53.53% | 47.02% |
 | Qwen3.8 27B | **76.12%** | 74.48% | 66.05% | 55.73% |
@@ -56,7 +60,8 @@ Ministral 3 14B and 8B each recovered 557 of 807 citations at distances of 6–2
 
 ## Files
 
-- [Baseline accuracy](baseline_accuracy.csv) and [baseline predictions](baseline_predictions.jsonl) cover the five baselines above. Each `predictions[method]` is a paragraph ID. Match rows to the attention predictions by `arxiv_id` and `example`.
+- [Baseline accuracy](baseline_accuracy.csv) and [baseline predictions](baseline_predictions.jsonl) cover the five non-LLM baselines. Each `predictions[method]` is a paragraph ID. Match rows across files by `arxiv_id` and `example`.
+- [LLM accuracy](llm_structured_accuracy.csv) gives overall and per-distance scores. [LLM predictions](llm_structured_predictions.jsonl) include the JSON reply, parsed paragraph ID, target, model, provider, finish reason, token counts and cost in USD for each reference.
 - [Overall accuracy](accuracy.csv) lists the correct count, denominator and percentage for all 45 combinations. For single heads, layers start at 1 and heads at 0.
 - [Accuracy by distance](accuracy_by_distance.csv) uses the same selected heads across all four groups.
 - [Predictions](predictions.jsonl) contains one line per test reference. Use `arxiv_id` and `example` to locate the original record. Each `predictions[model][method]` value is a zero-based paragraph ID to compare with `target`.
@@ -70,6 +75,14 @@ The [baseline script](../scripts/evaluate_baselines.py) uses the Python standard
 ```sh
 python3 scripts/evaluate_baselines.py
 ```
+
+The [LLM script](../scripts/evaluate_llm.py) validates and scores the saved replies offline by default.
+
+```sh
+python3 scripts/evaluate_llm.py
+```
+
+For a fresh paid run, set `OPENROUTER_API_KEY` and run `python3 scripts/evaluate_llm.py --run`. This checks one example per category from [train.jsonl](../data/train.jsonl), then sends all 2,000 test prompts and replaces the LLM results. The recorded test requests cost $2.50 in total. A new run may produce different answers.
 
 For the attention methods, install NumPy and the Hugging Face CLI. Sign in with `hf auth login` for access to the private score files. The [evaluation script](../scripts/evaluate.py) uses the saved [weights](weights/) on CPU. Ties go to the earliest paragraph or the first head in stored order.
 
