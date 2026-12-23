@@ -1,0 +1,6 @@
+method,correct,total,accuracy_pct
+uniform_random,51,2000,2.55
+previous_paragraph,134,2000,6.70
+random_numbered_statement,359,2000,17.95
+nearest_numbered_statement,498,2000,24.90
+bm25,480,2000,24.00

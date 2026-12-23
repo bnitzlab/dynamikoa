@@ -4,6 +4,20 @@
 
 The [test set](../data/README.md) contains 2,000 references from 862 papers held out from training. Given a sentence with one citation removed, each method picks one earlier paragraph. A prediction is correct when it matches the paragraph the author cited. This measures citation recovery. Whether the same paragraph would help a reader is a separate question.
 
+## Baselines
+
+The nearest numbered statement recovered **498 of 2,000 citations (24.90%)**, 18 more than BM25. Ministral 3 14B’s mixed regression beat this baseline by 46.65 percentage points.
+
+| Baseline | Correct | Accuracy |
+|---|---:|---:|
+| Uniform random | 51 | 2.55% |
+| Previous paragraph | 134 | 6.70% |
+| Random numbered statement | 359 | 17.95% |
+| Nearest numbered statement | **498** | **24.90%** |
+| BM25 | 480 | 24.00% |
+
+The numbered baselines consider only earlier statements that occupy a single paragraph. BM25 ranks all earlier paragraphs against the masked sentence. The LLM baseline is pending.
+
 ## Accuracy by model and method
 
 The first two columns of scores use one attention head each. The three logistic regressions (LR) use all full-attention heads, with coefficients and normalization statistics fitted on the 6,000 training references. Bold marks the best result in each column.
@@ -42,13 +56,22 @@ Ministral 3 14B and 8B each recovered 557 of 807 citations at distances of 6–2
 
 ## Files
 
+- [Baseline accuracy](baseline_accuracy.csv) and [baseline predictions](baseline_predictions.jsonl) cover the five baselines above. Each `predictions[method]` is a paragraph ID. Match rows to the attention predictions by `arxiv_id` and `example`.
 - [Overall accuracy](accuracy.csv) lists the correct count, denominator and percentage for all 45 combinations. For single heads, layers start at 1 and heads at 0.
 - [Accuracy by distance](accuracy_by_distance.csv) uses the same selected heads across all four groups.
 - [Predictions](predictions.jsonl) contains one line per test reference. Use `arxiv_id` and `example` to locate the original record. Each `predictions[model][method]` value is a zero-based paragraph ID to compare with `target`.
 
 ## Reproduce
 
-Run from the repository root with Python 3.11+, NumPy, the Hugging Face CLI and the [test JSONL](../data/test.jsonl) checked out via Git LFS. Sign in with `hf auth login` for access to the private score files. The [evaluation script](../scripts/evaluate.py) uses the saved [weights](weights/) on CPU. Ties go to the earliest paragraph or the first head in stored order.
+Run from the repository root with Python 3.11+ and the [test JSONL](../data/test.jsonl) checked out via Git LFS.
+
+The [baseline script](../scripts/evaluate_baselines.py) uses the Python standard library. The random methods share seed 42 and each draw once per reference. BM25 uses words, TeX commands and math operators with `k1=1.5` and `b=0.75`. It computes document frequencies over the earlier paragraphs for each reference. Ties go to the earliest paragraph.
+
+```sh
+python3 scripts/evaluate_baselines.py
+```
+
+For the attention methods, install NumPy and the Hugging Face CLI. Sign in with `hf auth login` for access to the private score files. The [evaluation script](../scripts/evaluate.py) uses the saved [weights](weights/) on CPU. Ties go to the earliest paragraph or the first head in stored order.
 
 ```sh
 snapshot=$(hf download --quiet demivoleegaston/dynamikoa-attention-4ff0fee --repo-type dataset \
