@@ -33,37 +33,6 @@ body.dynamikoa-selecting {
   box-shadow: 0 0 0 6px var(--dynamikoa-highlight);
 }
 
-#dynamikoa-loading {
-  position: fixed;
-  z-index: 2;
-  pointer-events: none;
-  translate: -50% -50%;
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  border: 2px solid #b6e2d8;
-  border-top-color: #116456;
-  border-right-color: #116456;
-  border-radius: 50%;
-}
-
-@media (max-width: 860px) {
-  #dynamikoa-loading {
-    width: 12px;
-    height: 12px;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  #dynamikoa-loading {
-    animation: dynamikoa-spin 700ms linear infinite;
-  }
-}
-
-@keyframes dynamikoa-spin {
-  to { transform: rotate(1turn); }
-}
-
 #dynamikoa-jump {
   position: fixed;
   z-index: 10;

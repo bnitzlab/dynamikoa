@@ -1,39 +1,24 @@
-(() => {
-  const paper = document.querySelector(".ltx_document");
-  if (!paper) return;
-
-  const excluded = ".ltx_title, figure, .ltx_figure, .ltx_table, .ltx_note, .ltx_bibliography";
+export function enableHighlights(paper) {
+  const excluded = ".ltx_title, figure, .ltx_figure, .ltx_table, .ltx_tabular, .ltx_note, .ltx_bibliography";
   const paragraphs = [...paper.querySelectorAll(".ltx_para, .ltx_abstract p")]
     .filter(p => !p.parentElement.closest(".ltx_para") && !p.closest(excluded) && p.textContent.trim());
+  // The first paragraph can be a result, but has no earlier context of its own.
+  const selectable = paragraphs.slice(1);
+  for (const p of selectable) p.classList.add("dynamikoa-selectable");
 
   const jump = document.createElement("button");
   jump.id = "dynamikoa-jump";
   jump.type = "button";
   jump.hidden = true;
+  document.body.append(jump);
 
-  const loading = document.createElement("span");
-  loading.id = "dynamikoa-loading";
-  loading.setAttribute("role", "status");
-  loading.setAttribute("aria-label", "Preparing highlight");
-  loading.hidden = true;
-  document.body.append(jump, loading);
-
-  const header = document.querySelector(".ds-site-header, header.arxiv-html-header");
-  const mockDelayMs = 900;
+  const header = document.querySelector("header");
   let dragging;
-  let pending;
   let origin;
   let passage;
   let earlier;
 
   function updatePosition() {
-    if (!loading.hidden) {
-      const line = passage.getClientRects()[0];
-      if (!line) return;
-      loading.style.left = `${Math.max(8, paper.getBoundingClientRect().left - 19)}px`;
-      loading.style.top = `${line.top + line.height / 2}px`;
-      return;
-    }
     if (!earlier) return;
     const top = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
     const above = earlier.getBoundingClientRect().top < top;
@@ -50,12 +35,10 @@
   function paragraphAt(node) {
     if (!paper.contains(node)) return;
     const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-    if (!element.closest(excluded)) return paragraphs.find(p => p.contains(node));
+    if (!element.closest(excluded)) return selectable.find(p => p.contains(node));
   }
 
   function clearResult() {
-    clearTimeout(pending);
-    loading.hidden = true;
     earlier?.classList.remove("dynamikoa-context");
     origin?.classList.remove("dynamikoa-origin");
     earlier = null;
@@ -69,7 +52,7 @@
     if (!event.isPrimary || event.button !== 0 || event.target.closest(excluded)) return;
     const anchor = event.shiftKey && document.getSelection().anchorNode;
     const paragraph = paragraphAt(anchor || event.target) ||
-      paragraphAt(document.caretPositionFromPoint(event.clientX, event.clientY)?.offsetNode);
+      paragraphAt(document.caretPositionFromPoint?.(event.clientX, event.clientY)?.offsetNode);
     if (!paragraph) return;
     clearResult();
     dragging = true;
@@ -99,9 +82,11 @@
     const selection = document.getSelection();
     if (selection.isCollapsed) return;
     const paragraph = paragraphAt(selection.anchorNode);
-    if (!paragraph) return;
-
-    // Keyboard and programmatic selections can also cross the boundary.
+    // Keyboard and programmatic selections can bypass CSS selection rules.
+    if (!paragraph) {
+      selection.removeAllRanges();
+      return;
+    }
     if (!paragraph.contains(selection.focusNode)) {
       const backward = selection.getRangeAt(0).startContainer === selection.focusNode;
       selection.extend(paragraph, backward ? 0 : paragraph.childNodes.length);
@@ -111,16 +96,10 @@
     origin = paragraph;
     origin.classList.add("dynamikoa-origin");
     passage = selection.getRangeAt(0);
-    const previous = paragraphs[paragraphs.indexOf(paragraph) - 1];
-    if (!previous) return;
-    loading.hidden = false;
+    // Mock result until the model's paragraph predictions are available.
+    earlier = paragraphs[paragraphs.indexOf(paragraph) - 1];
+    earlier.classList.add("dynamikoa-context");
     updatePosition();
-    pending = setTimeout(() => {
-      loading.hidden = true;
-      earlier = previous;
-      earlier.classList.add("dynamikoa-context");
-      updatePosition();
-    }, mockDelayMs);
   }
 
   // Preserve the reader's selection when using the jump button.
@@ -144,4 +123,4 @@
   });
   window.addEventListener("scroll", updatePosition);
   window.addEventListener("resize", updatePosition);
-})();
+}

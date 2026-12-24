@@ -1,0 +1,196 @@
+/* The same LaTeXML stylesheet used by the versioned arXiv paper. */
+@import url("https://arxiv.org/static/browse/0.3.4/css/ar5iv.0.9.1.min.css") layer(paper);
+
+:root {
+  color-scheme: light;
+  --headings-font-family: system-ui, sans-serif;
+  --text-font-family: var(--headings-font-family);
+  --code-font-family: ui-monospace, monospace;
+  --main-width: 52rem;
+  --line-height-prose: 1.58rem;
+  --text-color: #201f1d;
+  --background-color: white;
+  --secondary: #716d67;
+  --rule: #e5e3df;
+  --accent: #116456;
+  --wash: #eef7f4;
+  --link-text-color: #17689e;
+  --bar: 60px;
+  scroll-padding-top: calc(var(--bar) + 22px);
+}
+
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --text-color: #f1efeb;
+  --background-color: #252421;
+  --secondary: #c0bbb3;
+  --rule: #46443e;
+  --accent: #9ddfcf;
+  --wash: #203a34;
+  --link-text-color: #9bcff0;
+}
+
+body {
+  margin: 0;
+  height: auto;
+  font: 1rem/1.5 var(--text-font-family);
+  background: var(--background-color);
+  color: var(--text-color);
+}
+
+[hidden], [aria-pressed=true] svg:first-child, [aria-pressed=false] svg:last-child,
+.reading :is(.brand, .source, .pdf, #hint, #contents, #theme) { display: none; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+a { color: var(--link-text-color); text-decoration: none; }
+button, summary { font: inherit; color: inherit; cursor: pointer; }
+button { background: none; border: 0; padding: 0; }
+svg { z-index: auto; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.9; }
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  height: var(--bar);
+  background: #1c1a17;
+  color: #faf9f7;
+  display: flex;
+  align-items: center;
+  padding-inline: clamp(20px, 4.5vw, 80px);
+  gap: 28px;
+  font-size: 14px;
+  font-weight: 550;
+  user-select: none;
+}
+
+header a, .tools, button { display: flex; align-items: center; color: inherit; }
+header a { white-space: nowrap; }
+.brand { gap: 10px; margin-right: auto; font-size: 20px; font-weight: 620; letter-spacing: -.6px; }
+.brand img { background: transparent; filter: none; }
+.source span { margin-right: .27em; }
+.source svg { width: 16px; margin-left: 4px; }
+.tools { gap: 6px; margin-right: -9px; }
+.tools::before { content: ""; height: 20px; border-left: 1px solid #595650; margin-right: 12px; }
+.tools button, #hint button { width: 38px; height: 38px; justify-content: center; }
+#theme svg { height: 19px; }
+.reading header { position: fixed; right: 12px; top: 12px; height: auto; border-radius: 4px; padding: 0; }
+.reading .tools { margin: 0; }
+.reading .tools::before { display: none; }
+
+#hint {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 48px;
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 14px;
+}
+#hint svg { flex-shrink: 0; width: 18px; }
+#hint strong { margin-right: .45em; }
+#hint a { color: inherit; text-decoration: underline; }
+#hint button { position: absolute; right: 10px; }
+mark { background: #fff1b3; color: #29261d; padding-inline: 2px; white-space: nowrap; }
+
+#sections {
+  position: fixed;
+  top: calc(var(--bar) + 78px);
+  left: max(22px, (100vw - 82rem) / 2);
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--bar) - 100px);
+  overflow: auto;
+  width: 184px;
+  font-size: 14px;
+  font-weight: 500;
+  user-select: none;
+}
+#sections a {
+  display: block;
+  padding: 6px 0 6px 16px;
+  border-left: 2px solid var(--rule);
+  color: var(--secondary);
+  white-space: pre-wrap;
+}
+#sections [aria-current] { color: var(--accent); font-weight: 650; border-color: currentColor; }
+#sections a:focus-visible { outline-offset: -2px; }
+
+main, footer {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 0 28px;
+  overflow-wrap: anywhere;
+}
+main { min-height: 100vh; }
+.metadata, #status, main details { text-align: center; color: var(--secondary); font-size: 14px; }
+.metadata { padding: 32px 0 14px; }
+#status { margin-top: 40px; }
+/* Only the reader's eligible paragraphs accept selections. Notes can be nested in them. */
+body, .ltx_note, .ltx_tabular, figure, .ltx_title {
+  -webkit-user-select: none;
+  user-select: none;
+}
+body:not(.dynamikoa-selecting) .dynamikoa-selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ltx_title_document { margin: 0 0 18px; font-weight: 600; letter-spacing: -.02em; line-height: 1.22; }
+.byline { display: flex; flex-wrap: wrap; justify-content: center; max-width: 34rem; margin: auto; gap: 4px 18px; }
+main summary { width: fit-content; margin: 10px auto 0; list-style: none; font-size: 13px; }
+main summary::after { content: ""; display: inline-block; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); margin-left: 8px; }
+main details[open] summary::after { transform: rotate(225deg); }
+.ltx_abstract { margin: 30px 0 0; padding-top: 24px; border-top: 1px solid var(--rule); }
+.ltx_title_abstract { text-align: center; }
+.ltx_title_section, .ltx_title_bibliography { margin-top: 30px; }
+h2.ltx_title, h6.ltx_title { font-size: 1.35rem; font-weight: 600; margin-bottom: 12px; }
+.ltx_document .ltx_p { text-indent: 0; hyphens: manual; }
+.ltx_item:has(> .ltx_tag_item) { list-style: none; }
+.ltx_document .ltx_para, .ltx_abstract p { margin: 0 0 14px; text-align: left; }
+/* Reserve yellow for the reader's result, including when hovering or pressing a reference. */
+.ltx_bibitem, .ltx_note { --note-highlight-color: transparent; }
+.ltx_document :target:not(.dynamikoa-context) { animation: none; background: transparent; box-shadow: none; }
+.ltx_document figure, .ltx_para:has(> table) { overflow-x: auto; }
+.ltx_document img { max-width: 100%; height: auto; background: white; }
+#id12 { display: none; }
+footer { color: var(--secondary); margin-block: 48px; font-size: 13px; }
+footer #p1 { border-top: 1px solid var(--rule); padding-top: 1rem; }
+
+@media (max-width: 1219px) {
+  #sections {
+    top: var(--bar);
+    left: auto;
+    right: 0;
+    width: min(300px, 100%);
+    padding: 16px 20px;
+    z-index: 11;
+    background: var(--background-color);
+    box-shadow: 0 4px 16px #0002;
+    max-height: calc(100dvh - var(--bar));
+  }
+  #dynamikoa-jump.dynamikoa-top { top: calc(var(--bar) + 10px); bottom: auto; }
+}
+
+/* On small screens use the header so the shortcut never covers the passage. */
+@media (max-width: 900px) {
+  body:has(#dynamikoa-jump:not([hidden])) :is(.brand, .source) { visibility: hidden; }
+  body:not(.reading) #dynamikoa-jump {
+    z-index: 13;
+    inset: calc(var(--bar) / 2 - 20px) auto auto 14px;
+  }
+}
+
+@media (max-width: 690px) {
+  :root { --bar: 54px; }
+  header { padding: 0 16px; gap: 10px; font-size: 13px; }
+  .brand { font-size: 17px; gap: 7px; }
+  .brand img { width: 26px; height: 26px; }
+  .pdf, .source span, .tools::before { display: none; }
+  .tools { gap: 0; }
+  #hint { padding: 8px 42px 8px 18px; font-size: 13px; }
+  #hint button { right: 5px; }
+  main, footer { padding-inline: 22px; }
+  .metadata { padding: 23px 0 12px; font-size: 12px; }
+  .byline { display: grid; grid-template-columns: repeat(2, max-content); text-align: center; font-size: 14px; gap: 3px 12px; }
+  .ltx_abstract { margin-top: 20px; padding-top: 16px; }
+}
