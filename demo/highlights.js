@@ -1,7 +1,7 @@
-export function enableHighlights(paper) {
-  const excluded = ".ltx_title, figure, .ltx_figure, .ltx_table, .ltx_tabular, .ltx_note, .ltx_bibliography";
-  const paragraphs = [...paper.querySelectorAll(".ltx_para, .ltx_abstract p")]
-    .filter(p => !p.parentElement.closest(".ltx_para") && !p.closest(excluded) && p.textContent.trim());
+import { excluded, loadLookup } from "./lookup.js";
+
+export async function enableHighlights(paper) {
+  const { paragraphs, lookup } = await loadLookup(paper);
   // The first paragraph can be a result, but has no earlier context of its own.
   const selectable = paragraphs.slice(1);
   for (const p of selectable) p.classList.add("dynamikoa-selectable");
@@ -96,9 +96,8 @@ export function enableHighlights(paper) {
     origin = paragraph;
     origin.classList.add("dynamikoa-origin");
     passage = selection.getRangeAt(0);
-    // Mock result until the model's paragraph predictions are available.
-    earlier = paragraphs[paragraphs.indexOf(paragraph) - 1];
-    earlier.classList.add("dynamikoa-context");
+    earlier = lookup(paragraph, passage);
+    earlier?.classList.add("dynamikoa-context");
     updatePosition();
   }
 

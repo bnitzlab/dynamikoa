@@ -135,10 +135,15 @@ async function loadPaper() {
   frontMatter(paper);
   main.append(paper);
   navigate(paper);
-  enableHighlights(paper);
+  await enableHighlights(paper);
 }
 
 loadPaper().catch(error => {
   console.error(error);
-  document.querySelector("#status").hidden = false;
+  const status = document.querySelector("#status");
+  if (main.querySelector("article")) {
+    status.firstChild.textContent = "Couldn’t load the highlights. ";
+    document.querySelector("#hint")?.remove();
+  }
+  status.hidden = false;
 });
